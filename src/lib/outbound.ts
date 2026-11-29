@@ -25,6 +25,7 @@ import { isCommissionExcluded } from './affiliate';
 import { collapse, registrableDomain, splitSellerSuffix } from './trust/identity';
 import { resolveMerchant } from './trust/registry';
 import { parseTypicalRange } from './blackFridayDeal';
+import { serperFetch } from './serperReplay';
 import { isSizeKind, isValidSize, type SizeKind } from './sizeSearch';
 import type { Product } from './types';
 
@@ -434,12 +435,12 @@ async function fetchOffers(pid: string, market: string): Promise<ProductLookup |
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), LOOKUP_TIMEOUT_MS);
   try {
-    const response = await fetch('https://google.serper.dev/product', {
-      method: 'POST',
-      headers: { 'X-API-KEY': apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ productId: pid, gl: market.toLowerCase(), hl: 'en' }),
-      signal: controller.signal,
-    });
+    const response = await serperFetch(
+      'product',
+      { productId: pid, gl: market.toLowerCase(), hl: 'en' },
+      apiKey,
+      controller.signal
+    );
     if (!response.ok) {
       console.error(`[Serper] product lookup returned ${response.status}`);
       return response.status >= 500 ? 'retry' : null;
@@ -565,12 +566,12 @@ async function searchSellerSite(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SITE_SEARCH_TIMEOUT_MS);
   try {
-    const response = await fetch('https://google.serper.dev/search', {
-      method: 'POST',
-      headers: { 'X-API-KEY': apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q: `${title} site:${domain}`, gl: market.toLowerCase(), hl: 'en', num: 5 }),
-      signal: controller.signal,
-    });
+    const response = await serperFetch(
+      'search',
+      { q: `${title} site:${domain}`, gl: market.toLowerCase(), hl: 'en', num: 5 },
+      apiKey,
+      controller.signal
+    );
     if (!response.ok) {
       console.error(`[Serper] site search returned ${response.status}`);
       return { url: null, failed: true };

@@ -1,4 +1,5 @@
 import { Product, RetailerSearchLink } from "./types";
+import { serperFetch } from "./serperReplay";
 
 // Price sources for live search.
 //
@@ -219,19 +220,16 @@ export async function searchGoogleShoppingAPI(
 
   try {
     const response = await withTimeout(
-      fetch('https://google.serper.dev/shopping', {
-        method: 'POST',
-        headers: {
-          'X-API-KEY': apiKey,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      serperFetch(
+        'shopping',
+        {
           q: sentQuery,
           gl: marketInfo.gl,
           hl: 'en',
           num: 30, // Increased from 20 to get more results before filtering
-        }),
-      }),
+        },
+        apiKey
+      ),
       8000
     );
 

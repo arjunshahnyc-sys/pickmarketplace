@@ -124,8 +124,15 @@ export function installFetchRecorder(mode: 'record' | 'replay', exchanges: Excha
   };
 
   globalThis.fetch = wrapped as typeof fetch;
+  // The app keeps its own saved answers when run on this machine
+  // (src/lib/serperReplay.ts). The harness does its own recording, and a
+  // request answered from that store would never reach this one.
+  const replaySetting = process.env.SERPER_REPLAY;
+  process.env.SERPER_REPLAY = 'off';
   return () => {
     globalThis.fetch = realFetch;
+    if (replaySetting === undefined) delete process.env.SERPER_REPLAY;
+    else process.env.SERPER_REPLAY = replaySetting;
   };
 }
 

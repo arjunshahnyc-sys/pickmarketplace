@@ -39,6 +39,7 @@ import { listingCondition } from './condition';
 import { enhanceProductsWithGroupInfo } from './productGrouping';
 import { getRetailerTrust } from './retailerTrust';
 import { BUDGET_PAUSED_ERROR, spendingPaused } from './searchBudget';
+import { serperFetch } from './serperReplay';
 import type { LiveSearchData } from './searchService';
 import type { Product } from './types';
 
@@ -64,12 +65,7 @@ export async function requestOfferList(productId: string): Promise<unknown | nul
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), LOOKUP_TIMEOUT_MS);
   try {
-    const response = await fetch('https://google.serper.dev/product', {
-      method: 'POST',
-      headers: { 'X-API-KEY': apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ productId, gl: 'us', hl: 'en' }),
-      signal: controller.signal,
-    });
+    const response = await serperFetch('product', { productId, gl: 'us', hl: 'en' }, apiKey, controller.signal);
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`offer list lookup returned ${response.status}`);
     return await response.json();
