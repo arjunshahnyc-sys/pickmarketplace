@@ -141,6 +141,15 @@ describe('priceCheckRow photo', () => {
     expect(priceCheckRow(entry, withTop(top)).image).toBe('https://img.example/a.jpg');
   });
 
+  it("prefers Google's own large photo of the product over a listing thumbnail", () => {
+    const top = row({ image: 'https://img.example/a.jpg' });
+    const c = withTop(top);
+    c.item.googlePhoto = 'https://img.example/large.jpg';
+    expect(priceCheckRow(entry, c).image).toBe('https://img.example/large.jpg');
+    c.item.googlePhoto = null;
+    expect(priceCheckRow(entry, c).image).toBe('https://img.example/a.jpg');
+  });
+
   it('falls back to another listing, and to none', () => {
     const top = row();
     expect(priceCheckRow(entry, withTop(top, [top, row({ image: 'https://img.example/b.jpg' })])).image).toBe(

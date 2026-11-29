@@ -79,6 +79,12 @@ export interface Comparison {
      * figure, not Pick's; the page says so.
      */
     googleTypicalRange: [number, number] | null;
+    /**
+     * Google's own photo of the product, from the same exact-item lookup:
+     * several times the size of a search row's thumbnail. Absent on data
+     * cached before 2026-11-29.
+     */
+    googlePhoto?: string | null;
   };
   /** The best cheaper twin, or null when none passed Pick's bar. */
   twin: ComparisonTwin | null;
@@ -168,6 +174,8 @@ export interface ExactItemInput {
   listTitle: string | null;
   /** Google's typical price range for the product, when it gives one. */
   typicalRange?: [number, number] | null;
+  /** Google's photo of the product, when it gives one. */
+  photo?: string | null;
 }
 
 /** A typical price needs this many verified stores: fewer is one store's price, or the midpoint of two. */
@@ -370,6 +378,7 @@ export function buildComparison(
       rows: tableProducts.map(rowOf),
       leftOut: ofItem.length - shown.length,
       googleTypicalRange: exact?.typicalRange ?? null,
+      googlePhoto: exact?.photo ?? null,
     },
     twin: twinProduct ? twinOf(twinProduct) : null,
     twinSearch: alternatives ? alternatives.search.query : null,

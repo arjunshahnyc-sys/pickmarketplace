@@ -74,7 +74,8 @@ export interface PriceCheckRow {
   /** Today's lowest confirmed price: a verified store's new unit of exactly the product. */
   today: ComparisonRow | null;
   /**
-   * A photo of the product: the confirmed listing's, or failing that any
+   * A photo of the product: Google's own from the exact-item lookup (the
+   * large one), or failing that the confirmed listing's thumbnail, or any
    * listing's from the same search. Null when the search gave none.
    */
   image: string | null;
@@ -99,7 +100,7 @@ export function priceCheckRow(entry: ComparisonEntry, comparison: Comparison | n
   const today = comparison && comparison.item.topIsVerifiedNew ? comparison.item.top : null;
   const googleTypicalRange = comparison?.item.googleTypicalRange ?? null;
   const crossedOut = today && today.originalPrice !== null && today.originalPrice > today.price ? today.originalPrice : null;
-  const photo = today?.image || comparison?.item.rows?.find((r) => r.image)?.image || '';
+  const photo = comparison?.item.googlePhoto || today?.image || comparison?.item.rows?.find((r) => r.image)?.image || '';
   return {
     entry,
     today,

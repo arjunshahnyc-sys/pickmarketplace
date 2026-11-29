@@ -111,6 +111,8 @@ export interface ExactItem {
   listTitle: string | null;
   /** Google's typical price range for the confirmed product, when it gives one. */
   typicalRange: [number, number] | null;
+  /** Google's photo of the confirmed product, when it gives one. */
+  photo: string | null;
   /** How many paid lookups ran. */
   lookups: number;
 }
@@ -136,6 +138,7 @@ export async function resolveExactItem(
   const replaced = new Set<Product>();
   let listTitle: string | null = null;
   let typicalRange: [number, number] | null = null;
+  let photo: string | null = null;
   let lookups = 0;
 
   const asked = new Set<Product>();
@@ -150,6 +153,7 @@ export async function resolveExactItem(
     if (whole) {
       listTitle ??= list.title;
       typicalRange ??= list.typicalRange;
+      photo ??= list.photo;
     }
     replaced.add(row);
     for (const offer of kept) {
@@ -216,6 +220,7 @@ export async function resolveExactItem(
     })),
     listTitle,
     typicalRange,
+    photo,
     lookups,
   };
 }

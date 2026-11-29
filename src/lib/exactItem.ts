@@ -219,6 +219,12 @@ export interface OfferList {
   title: string;
   /** Google's "typically $88 to $180" for the product, when it gives one. */
   typicalRange: [number, number] | null;
+  /**
+   * Google's own first photo of the product, when it gives one. These are
+   * 800 to 1,200 pixels on the long side (measured 2026-11-29); a search
+   * row's thumbnail is 200 to 440.
+   */
+  photo: string | null;
   offers: ListedOffer[];
 }
 
@@ -244,7 +250,7 @@ export function parseDollarRange(value: unknown): [number, number] | null {
 
 /** A Serper /product response as an offer list; null when it is not one. */
 export function parseOfferList(json: unknown): OfferList | null {
-  const data = (json ?? {}) as { product?: { title?: unknown; typicalPriceRange?: unknown }; offers?: unknown };
+  const data = (json ?? {}) as { product?: { title?: unknown; typicalPriceRange?: unknown; images?: unknown }; offers?: unknown };
   const title = typeof data.product?.title === 'string' ? data.product.title.trim() : '';
   if (!title || !Array.isArray(data.offers)) return null;
   const offers: ListedOffer[] = data.offers.flatMap((raw) => {
@@ -264,7 +270,9 @@ export function parseOfferList(json: unknown): OfferList | null {
       },
     ];
   });
-  return { title, typicalRange: parseDollarRange(data.product?.typicalPriceRange), offers };
+  const images: unknown[] = Array.isArray(data.product?.images) ? data.product.images : [];
+  const photo = images.find((i): i is string => typeof i === 'string' && /^https:\/\//i.test(i)) ?? null;
+  return { title, typicalRange: parseDollarRange(data.product?.typicalPriceRange), photo, offers };
 }
 
 /**

@@ -153,6 +153,16 @@ describe("Google's offer list", () => {
     expect(parseOfferList({ product: { title: 'X', typicalPriceRange: '$90\u2013$130' }, offers: [] })?.typicalRange).toEqual([90, 130]);
   });
 
+  it("reads Google's first https photo of the product", () => {
+    const photoOf = (images: unknown) => parseOfferList({ product: { title: 'X', images }, offers: [] })?.photo;
+    expect(photoOf(['http://img.example/plain.jpg', 7, 'https://img.example/1.jpg', 'https://img.example/2.jpg'])).toBe(
+      'https://img.example/1.jpg'
+    );
+    expect(photoOf([])).toBeNull();
+    expect(photoOf(undefined)).toBeNull();
+    expect(photoOf('https://img.example/1.jpg')).toBeNull();
+  });
+
   it('reads dollar prices and nothing else', () => {
     expect(parseDollars('$1,299.99')).toBe(1299.99);
     expect(parseDollars('$229')).toBe(229);
@@ -260,14 +270,14 @@ describe('resolveExactItem', () => {
     listing({ name: 'Google Pixel Buds Pro 2 - Hazel', price: 150, retailer: 'Swappa', googleProductId: 'pid-swappa' }),
   ]);
   const pro2List = {
-    product: { title: 'Google Pixel Buds Pro 2', typicalPriceRange: '$190\u2013$230' },
+    product: { title: 'Google Pixel Buds Pro 2', typicalPriceRange: '$190\u2013$230', images: ['https://img.example/pro2.jpg'] },
     offers: [
       { source: 'Best Buy', title: 'Google - Pixel Buds Pro 2 - Wireless Earbuds', link: 'https://www.bestbuy.com/site/p/1', price: '$209.99', originalPrice: '$229' },
       { source: 'Target', title: 'Google Pixel Buds Pro 2 True Wireless', link: 'https://www.target.com/p/2', price: '$229.99' },
     ],
   };
   const list2a = {
-    product: { title: 'Google Pixel Buds 2a' },
+    product: { title: 'Google Pixel Buds 2a', images: ['https://img.example/2a.jpg'] },
     offers: [{ source: 'Best Buy', title: 'Google - Pixel Buds 2a', link: 'https://www.bestbuy.com/site/p/9', price: '$129' }],
   };
 
@@ -282,6 +292,7 @@ describe('resolveExactItem', () => {
     expect(asked.length).toBeLessThanOrEqual(MAX_LOOKUPS);
     expect(exact?.listTitle).toBe('Google Pixel Buds Pro 2');
     expect(exact?.typicalRange).toEqual([190, 230]);
+    expect(exact?.photo).toBe('https://img.example/pro2.jpg');
     // The 2a's own list, if it was asked about at all, contributes nothing.
     expect(exact?.offers.map((o) => `${o.retailer} ${o.price}`)).toEqual(['Best Buy 209.99', 'Target 229.99']);
   });
@@ -291,6 +302,7 @@ describe('resolveExactItem', () => {
     expect(exact?.lookups).toBeLessThanOrEqual(MAX_LOOKUPS);
     expect(exact?.offers).toEqual([]);
     expect(exact?.listTitle).toBeNull();
+    expect(exact?.photo).toBeNull();
     // The row still counts on its own title: no list said otherwise.
     expect(data.results.filter((p) => exact!.isExactListing(p)).map((p) => p.googleProductId)).toEqual(['pid-pro2', 'pid-swappa']);
   });

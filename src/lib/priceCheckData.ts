@@ -26,7 +26,8 @@ import { performLiveSearch } from './searchService';
 /** How long one check is reused: a day. */
 export const PRICE_CHECK_DATA_SECONDS = 86400;
 
-const DATA_VERSION = 'v1';
+// v2 (2026-11-29): rows carry Google's large product photo.
+const DATA_VERSION = 'v2';
 const KEY = [DATA_VERSION, process.env.NEXT_PUBLIC_AFFILIATE_LINK_WRAPPER ?? 'untagged'];
 const CONCURRENCY = 5;
 
