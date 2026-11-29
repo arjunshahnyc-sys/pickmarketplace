@@ -32,7 +32,9 @@ import { isBlackFridayWindow } from '@/lib/season';
 // The event's name is written out here and not read from lib/priceCheck.ts,
 // which would pull the whole exact-item rule set into the landing page's
 // bundle. Next year's event is a new decision anyway (the dates are pinned).
-const EVENT_NAME = 'Black Friday 2026';
+// Cyber Monday since 2026-11-29 (owner: Black Friday is done). The component
+// and file names keep the name the feature was built under.
+const EVENT_NAME = 'Cyber Monday 2026';
 const HREF = '/price-check/black-friday';
 
 export function BlackFridayPill() {
@@ -44,7 +46,7 @@ export function BlackFridayPill() {
         className="group inline-flex min-h-11 items-center gap-2 rounded-full bg-[#07110F] py-2 pl-4 pr-3.5 text-sm font-semibold text-white transition hover:bg-[#14524B] md:min-h-0"
       >
         <span className="h-2 w-2 rounded-full bg-[#8DEBDD]" aria-hidden="true" />
-        Black Friday price check
+        Cyber Monday price check
         <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
       </Link>
     </p>
@@ -122,7 +124,7 @@ export function BlackFridayBand() {
               id="black-friday-band"
               className="mt-4 max-w-4xl text-[2.5rem] font-black uppercase leading-[0.95] tracking-tight sm:text-6xl md:text-7xl"
             >
-              Black Friday deals 2026
+              Cyber Monday deals 2026
             </h2>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/75">
               Priced below what they usually sell for. Checked today.
@@ -279,7 +281,7 @@ export function BlackFridayHero({ fallback }: { fallback: ReactNode }) {
       <div className="mb-4 flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#07110F] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white">
           <span className="h-1.5 w-1.5 rounded-full bg-[#8DEBDD]" aria-hidden="true" />
-          Black Friday deal
+          Cyber Monday deal
         </span>
         <span className="text-xs text-neutral-500">Checked today</span>
       </div>

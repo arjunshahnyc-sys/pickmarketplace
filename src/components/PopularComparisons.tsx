@@ -147,7 +147,7 @@ export function PopularComparisons() {
       <p className="mt-6 text-sm">
         {/* No prefetch: rendering that page runs paid searches. */}
         <Link href="/price-check/black-friday" prefetch={false} className="font-medium text-[#1F7A6F] hover:text-[#2A9D8F]">
-          Black Friday price check
+          Cyber Monday price check
         </Link>
       </p>
     </motion.section>

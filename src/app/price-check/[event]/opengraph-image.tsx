@@ -6,7 +6,7 @@ import { shareFonts } from '@/lib/shareImage';
 
 // The preview for a price-check page link: the page's headline. It states
 // no prices, so it runs no searches. twitter-image.tsx serves the same one.
-export const alt = 'Black Friday price check: find the true cheapest price, from Pick';
+export const alt = 'Cyber Monday price check: find the true cheapest price, from Pick';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 

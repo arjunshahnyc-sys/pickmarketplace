@@ -254,7 +254,7 @@ export function PriceCheckView({ event, rows, deals, summary, checkedAt, checked
               (lib/blackFridayDeal.ts). No script needed. */}
           <form action="/" method="get" role="search" className="mt-8 max-w-2xl">
             <label htmlFor="price-check-search" className="mb-2 block text-sm font-medium text-white/75">
-              Not on this list? Search any product. Black Friday deals are marked.
+              Not on this list? Search any product. Cyber Monday deals are marked.
             </label>
             <div className="relative">
               <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-400" aria-hidden="true" />

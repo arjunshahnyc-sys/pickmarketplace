@@ -68,6 +68,11 @@ const nextConfig: NextConfig = {
       // page, and /price-check can become a real index later, without
       // browsers having memorized the old target.
       {
+        source: "/cyber-monday",
+        destination: "/price-check/black-friday",
+        permanent: false,
+      },
+      {
         source: "/black-friday",
         destination: "/price-check/black-friday",
         permanent: false,

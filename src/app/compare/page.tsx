@@ -30,7 +30,7 @@ export default function CompareIndexPage() {
         <p className="-mt-6 mb-10 text-sm">
           {/* No prefetch: rendering that page runs paid searches. */}
           <Link href="/price-check/black-friday" prefetch={false} className="font-medium text-[#1F7A6F] hover:text-[#2A9D8F]">
-            Black Friday price check: are the deals actually lower?
+            Cyber Monday price check: are the deals actually lower?
           </Link>
         </p>
         {comparisonsByCategory().map((group) => (

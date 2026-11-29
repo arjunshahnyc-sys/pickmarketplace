@@ -220,7 +220,7 @@ function ProductCard({
                 title={dealNote(dealResult)}
               >
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#8DEBDD]" aria-hidden="true" />
-                Black Friday deal
+                Cyber Monday deal
               </span>
             )}
             {overlays.savings?.kind === 'same-item' && (

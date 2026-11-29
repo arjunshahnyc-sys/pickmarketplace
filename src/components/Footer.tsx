@@ -46,7 +46,7 @@ export default function Footer() {
               <li>
                 {/* No prefetch: rendering this page runs paid searches (see the page's cost model). */}
                 <Link href="/price-check/black-friday" prefetch={false} className="text-white/70 hover:text-white transition-colors">
-                  Black Friday Price Check
+                  Cyber Monday Price Check
                 </Link>
               </li>
             </ul>

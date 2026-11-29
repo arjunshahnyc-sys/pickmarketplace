@@ -28,13 +28,16 @@ import { EXACT_ITEM_CATEGORIES } from './exactItem';
 
 export interface PriceCheckEvent {
   slug: string;
-  /** "Black Friday 2026". */
+  /** "Cyber Monday 2026". */
   name: string;
   /** The day of the event, ISO date. */
   date: string;
 }
 
-export const PRICE_CHECK_EVENTS: PriceCheckEvent[] = [{ slug: 'black-friday', name: 'Black Friday 2026', date: '2026-11-27' }];
+// 2026-11-29, owner: once Black Friday had passed the page was renamed for
+// Cyber Monday. The address stays /price-check/black-friday: that is the one
+// already shared and indexed.
+export const PRICE_CHECK_EVENTS: PriceCheckEvent[] = [{ slug: 'black-friday', name: 'Cyber Monday 2026', date: '2026-11-30' }];
 
 export function getPriceCheckEvent(slug: string): PriceCheckEvent | undefined {
   return PRICE_CHECK_EVENTS.find((e) => e.slug === slug);
