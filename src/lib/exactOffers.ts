@@ -27,6 +27,7 @@ import type { ComparisonEntry } from './comparisons';
 import {
   exactRule,
   isExactListing,
+  notNewOffers,
   offerListCandidates,
   offerListIsExact,
   offersAsListings,
@@ -132,6 +133,9 @@ export async function resolveExactItem(
 
   const offers: Product[] = [];
   const replaced = new Set<Product>();
+  // Offers a list marks pre-owned or refurbished, whichever product the
+  // list turned out to be about: a store's price for a used unit.
+  const notNew: Array<{ store: string; price: number }> = [];
   let listTitle: string | null = null;
   let typicalRange: [number, number] | null = null;
   let photo: string | null = null;
@@ -143,6 +147,7 @@ export async function resolveExactItem(
     asked.add(row);
     const list = parseOfferList(await fetcher(row.googleProductId as string));
     if (!list) return false;
+    notNew.push(...notNewOffers(list));
     const kept = offersAsListings(list, rule);
     const whole = offerListIsExact(list, rule);
     if (!whole && kept.length === 0) return false;
@@ -201,8 +206,13 @@ export async function resolveExactItem(
   const kept = withoutOtherSizePrices(offers, rule);
   const keptPrices = kept.filter(isVerifiedNew).map((o) => o.price);
   const floor = keptPrices.length > 0 ? Math.min(...keptPrices) : null;
+  // Nor does a search row count when a list showed that store at that price
+  // selling a used or refurbished unit: it is the same offer, and the search
+  // title just does not say so.
+  const isNotNewOffer = (p: Product) =>
+    notNew.some((o) => o.store === p.retailer && Math.abs(o.price - p.price) <= p.price * 0.01);
   const countsOnTitle = (p: Product) =>
-    namesProduct(p) && !(floor !== null && isVerifiedNew(p) && p.price < floor);
+    namesProduct(p) && !isNotNewOffer(p) && !(floor !== null && isVerifiedNew(p) && p.price < floor);
 
   return {
     isExactListing: countsOnTitle,

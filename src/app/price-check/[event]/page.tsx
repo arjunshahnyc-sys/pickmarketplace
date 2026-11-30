@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: { params: Promise<{ event: st
   const event = getPriceCheckEvent(slug);
   if (!event) return { title: 'Not found | Pick' };
   const title = `${event.name} price check: find the true cheapest price | Pick`;
-  const description = `For ${priceCheckProducts().length} popular headphones, earbuds and dorm appliances: today's lowest confirmed price at a verified store, the store's crossed-out price, and the range Google says the product typically sells for. See whether a ${event.name} deal is really a deal.`;
+  const description = `For ${priceCheckProducts().length} popular clothes, shoes, headphones, earbuds and dorm appliances: today's lowest confirmed price at a verified store, the store's crossed-out price, and the range Google says the product typically sells for. See whether a ${event.name} deal is really a deal.`;
   return {
     title,
     description,

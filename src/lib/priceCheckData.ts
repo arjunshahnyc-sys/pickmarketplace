@@ -4,7 +4,7 @@
 // on the landing page costs no searches of its own.
 //
 // Unlike comparisonData.ts, what is cached here is the finished rows, not
-// the raw searches: 27 products would be 27 searches and up to 81 offer
+// the raw searches: 35 products would be 35 searches and up to 105 offer
 // lists to key one by one, and this page is rebuilt daily anyway. A fix to
 // how a row is decided therefore needs DATA_VERSION bumped to show up
 // before the next day's refresh.
@@ -27,7 +27,8 @@ import { performLiveSearch } from './searchService';
 export const PRICE_CHECK_DATA_SECONDS = 86400;
 
 // v2 (2026-11-29): rows carry Google's large product photo.
-const DATA_VERSION = 'v2';
+// v3 (2026-11-30): clothing rows; marketplace and refurbished offers no longer priced as a store's new unit.
+const DATA_VERSION = 'v3';
 const KEY = [DATA_VERSION, process.env.NEXT_PUBLIC_AFFILIATE_LINK_WRAPPER ?? 'untagged'];
 const CONCURRENCY = 5;
 

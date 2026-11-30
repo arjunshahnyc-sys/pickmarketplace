@@ -17,7 +17,7 @@ import { isBlackFridayWindow } from "@/lib/season";
 
 /** How many tiles the band shows. */
 const SHOWN = 4;
-// The first ask of the day waits on 27 searches.
+// The first ask of the day waits on 35 searches.
 export const maxDuration = 120;
 
 const EMPTY: HomeDeals = { hero: null, deals: [], total: 0 };

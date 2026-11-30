@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Comparison, ComparisonRow } from '../comparisonPage';
 import { getComparison } from '../comparisons';
-import { EXACT_ITEM_CATEGORIES } from '../exactItem';
+import { EXACT_ITEM_CATEGORIES, exactRule } from '../exactItem';
 import {
   getPriceCheckEvent,
   PRICE_CHECK_CATEGORIES,
@@ -103,11 +103,12 @@ describe('priceCheckRow', () => {
 });
 
 describe('the price check catalog', () => {
-  it('covers only categories priced from exact-item evidence', () => {
-    expect(PRICE_CHECK_CATEGORIES.every((c) => EXACT_ITEM_CATEGORIES.includes(c))).toBe(true);
-    expect([...PRICE_CHECK_CATEGORIES]).toEqual(['headphones', 'earbuds', 'dorm appliances']);
-    // 9 earbuds, 8 headphones, 10 dorm appliances (the Dyson V8 joined 2026-11-13).
-    expect(priceCheckProducts()).toHaveLength(27);
+  it('covers clothing and the electronics and appliance categories, every product with an exact-item rule', () => {
+    expect([...PRICE_CHECK_CATEGORIES]).toEqual(['clothing', 'headphones', 'earbuds', 'dorm appliances']);
+    expect(PRICE_CHECK_CATEGORIES.filter((c) => !EXACT_ITEM_CATEGORIES.includes(c))).toEqual(['clothing']);
+    // 8 clothing (joined 2026-11-30), 9 earbuds, 8 headphones, 10 dorm appliances.
+    expect(priceCheckProducts()).toHaveLength(35);
+    expect(priceCheckProducts().every((p) => exactRule(p) !== undefined)).toBe(true);
     expect(priceCheckProducts().every((p) => PRICE_CHECK_CATEGORIES.includes(p.category))).toBe(true);
   });
 

@@ -16,6 +16,7 @@ import {
   titleMismatch,
 } from '../exactItem';
 import { MAX_LOOKUPS, resolveExactItem } from '../exactOffers';
+import { getRetailerTrust } from '../retailerTrust';
 import type { LiveSearchData } from '../searchService';
 import type { Product } from '../types';
 
@@ -151,6 +152,21 @@ describe("Google's offer list", () => {
     expect(parseDollarRange('$180\u2013$88')).toBeNull();
     expect(parseDollarRange('about $90')).toBeNull();
     expect(parseOfferList({ product: { title: 'X', typicalPriceRange: '$90\u2013$130' }, offers: [] })?.typicalRange).toEqual([90, 130]);
+  });
+
+  it('names a Best Buy marketplace seller as one, from the link', () => {
+    const link = 'https://www.bestbuy.com/product/dyson-v8-cordless-stick-vacuum-silver-nickel/J3ZCSY25LG/sku/13190662?ref=212&loc=marketplace';
+    const list = parseOfferList({
+      product: { title: 'Dyson V8 Cordless Vacuum' },
+      offers: [
+        { source: 'Best Buy', title: 'Dyson - V8 Cordless Stick Vacuum', link, price: '$349' },
+        { source: 'Best Buy', title: 'Dyson - V8 Cordless Stick Vacuum', link: 'https://www.bestbuy.com/site/dyson-v8/6451330.p?skuId=6451330', price: '$399.99' },
+        { source: 'Target', title: 'Dyson V8', link: 'https://www.target.com/p/x?loc=marketplace', price: '$379.99' },
+      ],
+    });
+    expect(list?.offers.map((o) => o.store)).toEqual(['Best Buy - Marketplace seller', 'Best Buy', 'Target']);
+    expect(getRetailerTrust('Best Buy - Marketplace seller', { market: 'US', url: link }).level).not.toBe('verified');
+    expect(getRetailerTrust('Best Buy', { market: 'US' }).level).toBe('verified');
   });
 
   it("reads Google's first https photo of the product", () => {
@@ -295,6 +311,22 @@ describe('resolveExactItem', () => {
     expect(exact?.photo).toBe('https://img.example/pro2.jpg');
     // The 2a's own list, if it was asked about at all, contributes nothing.
     expect(exact?.offers.map((o) => `${o.retailer} ${o.price}`)).toEqual(['Best Buy 209.99', 'Target 229.99']);
+  });
+
+  it('does not count a search row that a list shows to be a refurbished unit', async () => {
+    // Bose's refurbished pair sat in the search results under a plain title
+    // at the price the offer list marks "Refurbished".
+    const refurbishedList = {
+      product: { title: 'Google Pixel Buds Pro 2', typicalPriceRange: '$190\u2013$230' },
+      offers: [
+        { source: 'Best Buy', title: 'Google - Pixel Buds Pro 2 - Refurbished', link: 'https://www.bestbuy.com/site/p/1', price: '$209.99', details: ['Refurbished', 'In stock online'] },
+      ],
+    };
+    const exact = await resolveExactItem(entry, data, async (pid) => (pid === 'pid-pro2' ? refurbishedList : null));
+    const bestBuyRow = data.results.find((p) => p.googleProductId === 'pid-pro2')!;
+    expect(bestBuyRow.price).toBe(209.99);
+    expect(exact!.isExactListing(bestBuyRow)).toBe(false);
+    expect(exact?.offers).toEqual([]);
   });
 
   it('confirms nothing when every lookup fails', async () => {

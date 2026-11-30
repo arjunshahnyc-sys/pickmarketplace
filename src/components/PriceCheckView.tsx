@@ -5,6 +5,7 @@ import { isAffiliateUrl } from '@/lib/affiliate';
 import { COMPARISON_CATEGORY_LABELS } from '@/lib/comparisons';
 import { currencySymbol, formatPrice } from '@/lib/formatters';
 import {
+  CATEGORY_NOTES,
   PRICE_CHECK_CATEGORIES,
   type PriceCheckEvent,
   type PriceCheckRow,
@@ -330,6 +331,7 @@ export function PriceCheckView({ event, rows, deals, summary, checkedAt, checked
                   {group.filter((r) => r.today).length} of {group.length} confirmed
                 </span>
               </div>
+              {CATEGORY_NOTES[category] && <p className="-mt-2 mb-5 text-sm text-neutral-500">{CATEGORY_NOTES[category]}</p>}
               <ul className="grid gap-4 md:grid-cols-2">
                 {ordered.map((row) => (
                   <ProductCard key={row.entry.slug} row={row} />
@@ -363,9 +365,10 @@ export function PriceCheckView({ event, rows, deals, summary, checkedAt, checked
               this page cannot tell you what a product cost last week.
             </li>
             <li>
-              <strong className="font-semibold text-white">Only headphones, earbuds and dorm appliances are here.</strong>{' '}
-              They are sold as one model, which a title or a store can confirm. Skincare listings rarely state the
-              size and clothing prices vary by colour and cut.
+              <strong className="font-semibold text-white">Only clothing, headphones, earbuds and dorm appliances are here.</strong>{' '}
+              Electronics and appliances are sold as one model, which a title or a store can confirm. A clothing
+              price is for one colour and size, so other colours of the same item can cost more. Skincare listings
+              rarely state the size.
             </li>
           </ul>
         </section>

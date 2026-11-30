@@ -24,7 +24,6 @@
 
 import type { Comparison, ComparisonRow } from './comparisonPage';
 import { COMPARISONS, type ComparisonCategory, type ComparisonEntry } from './comparisons';
-import { EXACT_ITEM_CATEGORIES } from './exactItem';
 
 export interface PriceCheckEvent {
   slug: string;
@@ -44,12 +43,22 @@ export function getPriceCheckEvent(slug: string): PriceCheckEvent | undefined {
 }
 
 /**
- * The categories a price check covers, in page order: the ones priced from
- * exact-item evidence (see EXACT_ITEM_CATEGORIES for why not the others).
+ * The categories a price check covers, in page order. Every product in them
+ * has an exact-item rule and is priced from Google's offer lists the same
+ * way (lib/exactOffers.ts).
+ *
+ * Clothing joined on 2026-11-30 (owner: "we can't keep it tech only"). Its
+ * comparison pages are still on the general grouping (EXACT_ITEM_CATEGORIES
+ * says why): a jeans or sneaker price belongs to one colour and size, so the
+ * lowest confirmed price is often one colourway's. The page says so beside
+ * the clothing rows (CATEGORY_NOTES).
  */
-export const PRICE_CHECK_CATEGORIES: ReadonlyArray<ComparisonCategory> = (
-  ['headphones', 'earbuds', 'dorm appliances'] as const
-).filter((c) => EXACT_ITEM_CATEGORIES.includes(c));
+export const PRICE_CHECK_CATEGORIES: ReadonlyArray<ComparisonCategory> = ['clothing', 'headphones', 'earbuds', 'dorm appliances'];
+
+/** What a shopper has to know to read a category's prices; shown under its heading. */
+export const CATEGORY_NOTES: Partial<Record<ComparisonCategory, string>> = {
+  clothing: 'Each price is for one colour and size. Other colours and sizes of the same item can cost more.',
+};
 
 export function priceCheckProducts(): ComparisonEntry[] {
   return PRICE_CHECK_CATEGORIES.flatMap((category) => COMPARISONS.filter((c) => c.category === category));

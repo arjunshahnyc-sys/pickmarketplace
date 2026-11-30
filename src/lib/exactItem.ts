@@ -248,6 +248,22 @@ export function parseDollarRange(value: unknown): [number, number] | null {
   return low !== null && high !== null && low <= high ? [low, high] : null;
 }
 
+// Best Buy lists other sellers' goods on bestbuy.com, and Google names the
+// store "Best Buy" all the same: the $349 Dyson V8 the price check called a
+// Best Buy deal on 2026-11-29 was "Sold & shipped by WackyJacky". The link
+// gives it away (…/sku/13190662?ref=212&loc=marketplace). Named the way
+// Google names Walmart's and eBay's sellers ("Platform - Seller"), such an
+// offer gets the marketplace-seller treatment everywhere and is never a
+// verified store's price. A link wrapped by Google hides the marker; those
+// cannot be told apart here.
+const BEST_BUY_MARKETPLACE_LINK = /^https?:\/\/(?:www\.)?bestbuy\.com\/[^#]*[?&]loc=marketplace(?:[&#]|$)/i;
+
+/** The store an offer is really from, as "Platform - Seller" when the link shows a marketplace seller. */
+export function offerStore(source: string, link: string): string {
+  const store = source.trim();
+  return /^best buy$/i.test(store) && BEST_BUY_MARKETPLACE_LINK.test(link) ? `${store} - Marketplace seller` : store;
+}
+
 /** A Serper /product response as an offer list; null when it is not one. */
 export function parseOfferList(json: unknown): OfferList | null {
   const data = (json ?? {}) as { product?: { title?: unknown; typicalPriceRange?: unknown; images?: unknown }; offers?: unknown };
@@ -261,7 +277,7 @@ export function parseOfferList(json: unknown): OfferList | null {
     const original = parseDollars(o.originalPrice);
     return [
       {
-        store: o.source.trim(),
+        store: offerStore(o.source, o.link),
         title: typeof o.title === 'string' && o.title.trim() ? o.title.trim() : title,
         link: o.link,
         price,
@@ -323,6 +339,19 @@ export function offersAsListings(list: OfferList, rule: MatchRule, market = 'US'
       } as Product,
     ];
   });
+}
+
+/**
+ * The store and price of each offer Google marks pre-owned or refurbished.
+ * A search row can show the same offer under a title that does not say so:
+ * Bose's own refurbished QuietComfort Headphones at $139 sat in the search
+ * results as "Bose QuietComfort Headphones", and the price check called it
+ * a deal on a new pair (2026-11-29; bose.com sold the new pair for $169).
+ */
+export function notNewOffers(list: OfferList): Array<{ store: string; price: number }> {
+  return list.offers
+    .filter((o) => o.details.some((d) => NOT_NEW_DETAIL.test(d)) || conditionOf(o.title, o.store) !== 'new')
+    .map((o) => ({ store: o.store, price: o.price }));
 }
 
 // A store page with a size picker ("..., Size: 1.7 FL Oz, Dawn") is listed
