@@ -113,7 +113,8 @@ describe('the price check catalog', () => {
   });
 
   it('knows the 2026 event, under the address it was first shared at, and nothing made up', () => {
-    expect(getPriceCheckEvent('black-friday')).toMatchObject({ name: 'Cyber Monday 2026', date: '2026-11-30' });
+    expect(getPriceCheckEvent('holiday-deals')).toMatchObject({ name: 'Holiday Deals', endsOn: '2027-01-04' });
+    expect(getPriceCheckEvent('black-friday')).toBeUndefined();
     expect(getPriceCheckEvent('prime-day')).toBeUndefined();
   });
 });

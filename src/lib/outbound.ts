@@ -24,7 +24,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isCommissionExcluded } from './affiliate';
 import { collapse, registrableDomain, splitSellerSuffix } from './trust/identity';
 import { resolveMerchant } from './trust/registry';
-import { parseTypicalRange } from './blackFridayDeal';
+import { parseTypicalRange } from './holidayDeal';
 import { serperFetch } from './serperReplay';
 import { isSizeKind, isValidSize, type SizeKind } from './sizeSearch';
 import type { Product } from './types';
@@ -190,8 +190,8 @@ export function verifySizeCheckParams(search: URLSearchParams): SizeCheckParams 
 
 // ─── Signed deal-check URLs ────────────────────────────────────────────────
 //
-// /api/deal-check answers whether a result is a Black Friday deal
-// (lib/blackFridayDeal.ts). The card's price rides in the signed link, so
+// /api/deal-check answers whether a result is a holiday deal
+// (lib/holidayDeal.ts). The card's price rides in the signed link, so
 // the verdict is about the price Pick showed and nobody can ask about a
 // made-up one.
 

@@ -27,16 +27,22 @@ import { COMPARISONS, type ComparisonCategory, type ComparisonEntry } from './co
 
 export interface PriceCheckEvent {
   slug: string;
-  /** "Cyber Monday 2026". */
+  /** "Holiday Deals": the short name, for headings and labels. */
   name: string;
-  /** The day of the event, ISO date. */
-  date: string;
+  /** "Holiday Deals with Pick Marketplace": the page's banner line. */
+  title: string;
+  /** The last day the event runs, ISO date (lib/season.ts holds the same date). */
+  endsOn: string;
 }
 
-// 2026-11-29, owner: once Black Friday had passed the page was renamed for
-// Cyber Monday. The address stays /price-check/black-friday: that is the one
-// already shared and indexed.
-export const PRICE_CHECK_EVENTS: PriceCheckEvent[] = [{ slug: 'black-friday', name: 'Cyber Monday 2026', date: '2026-11-30' }];
+// History: built for Black Friday 2026 at /price-check/black-friday, renamed
+// for Cyber Monday on 2026-11-29. On 2026-12-02 (owner: "keep the page and
+// make it holiday deals with Pick Marketplace") it became Holiday Deals,
+// running through the holidays. The old addresses redirect here
+// (next.config.ts).
+export const PRICE_CHECK_EVENTS: PriceCheckEvent[] = [
+  { slug: 'holiday-deals', name: 'Holiday Deals', title: 'Holiday Deals with Pick Marketplace', endsOn: '2027-01-04' },
+];
 
 export function getPriceCheckEvent(slug: string): PriceCheckEvent | undefined {
   return PRICE_CHECK_EVENTS.find((e) => e.slug === slug);

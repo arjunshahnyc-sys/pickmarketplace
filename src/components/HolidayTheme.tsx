@@ -9,7 +9,7 @@
 
 import { useEffect } from 'react';
 import { Snowflake } from 'lucide-react';
-import { isBlackFridayWindow, isHolidaySeason } from '@/lib/season';
+import { isHolidayDealsWindow, isHolidaySeason } from '@/lib/season';
 
 export function HolidayTheme() {
   useEffect(() => {
@@ -19,10 +19,10 @@ export function HolidayTheme() {
     } else {
       delete root.dataset.season;
     }
-    // The Black Friday feature (BlackFridayFeature.tsx) works the same way,
-    // on its own shorter dates: <html data-sale="black-friday">.
-    if (isBlackFridayWindow(new Date())) {
-      root.dataset.sale = 'black-friday';
+    // The Holiday Deals feature (HolidayDealsFeature.tsx) works the same way,
+    // on its own shorter dates: <html data-sale="holiday-deals">.
+    if (isHolidayDealsWindow(new Date())) {
+      root.dataset.sale = 'holiday-deals';
     } else {
       delete root.dataset.sale;
     }

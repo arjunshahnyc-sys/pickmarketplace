@@ -1,6 +1,6 @@
 // The paid data behind /price-check/[event], loaded once a day and shared:
-// the page and the landing page's Black Friday band (through
-// /api/black-friday-deals) both call loadPriceCheck, so featuring the deals
+// the page and the landing page's Holiday Deals band (through
+// /api/holiday-deals) both call loadPriceCheck, so featuring the deals
 // on the landing page costs no searches of its own.
 //
 // Unlike comparisonData.ts, what is cached here is the finished rows, not

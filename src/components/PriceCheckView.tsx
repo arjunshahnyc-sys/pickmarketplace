@@ -207,12 +207,12 @@ export interface PriceCheckViewProps {
   /** When the prices were checked, ISO 8601, and the same as display text. */
   checkedAt: string;
   checkedLabel: string;
-  /** The event's day as display text. */
-  eventDayLabel: string;
+  /** The event's last day as display text. */
+  endsLabel: string;
   refreshHours: number;
 }
 
-export function PriceCheckView({ event, rows, deals, summary, checkedAt, checkedLabel, eventDayLabel, refreshHours }: PriceCheckViewProps) {
+export function PriceCheckView({ event, rows, deals, summary, checkedAt, checkedLabel, endsLabel, refreshHours }: PriceCheckViewProps) {
   return (
     <>
       {/* The banner */}
@@ -238,7 +238,7 @@ export function PriceCheckView({ event, rows, deals, summary, checkedAt, checked
               className="mb-4 block text-base font-semibold tracking-[0.3em] md:text-xl"
               style={{ WebkitTextFillColor: '#8DEBDD', color: '#8DEBDD' }}
             >
-              {event.name}
+              {event.title}
             </span>{' '}
             <span className="block text-[2.75rem] sm:text-6xl md:text-8xl">Find the true cheapest price</span>
           </HeroHeadline>
@@ -250,12 +250,12 @@ export function PriceCheckView({ event, rows, deals, summary, checkedAt, checked
           </p>
 
           {/* Search anything (2026-11-26, owner). A plain GET form to the
-              landing page, which runs the search for ?q= and, in the Black
-              Friday window, marks the deals among the results
-              (lib/blackFridayDeal.ts). No script needed. */}
+              landing page, which runs the search for ?q= and, while Holiday
+              Deals runs, marks the deals among the results
+              (lib/holidayDeal.ts). No script needed. */}
           <form action="/" method="get" role="search" className="mt-8 max-w-2xl">
             <label htmlFor="price-check-search" className="mb-2 block text-sm font-medium text-white/75">
-              Not on this list? Search any product. Cyber Monday deals are marked.
+              Not on this list? Search any product. Holiday deals are marked.
             </label>
             <div className="relative">
               <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
@@ -288,7 +288,7 @@ export function PriceCheckView({ event, rows, deals, summary, checkedAt, checked
           </div>
 
           <p className="mt-6 text-sm text-white/50">
-            {event.name} is {eventDayLabel}. Prices checked <time dateTime={checkedAt}>{checkedLabel}</time>, refreshed at
+            {event.name} runs through {endsLabel}. Prices checked <time dateTime={checkedAt}>{checkedLabel}</time>, refreshed at
             most once every {refreshHours} hours.
           </p>
         </div>
@@ -302,7 +302,7 @@ export function PriceCheckView({ event, rows, deals, summary, checkedAt, checked
           <section aria-labelledby="real-deals" className="mb-14">
             <div className="mb-5 border-b border-black/10 pb-3">
               <h2 id="real-deals" className="text-3xl font-black uppercase tracking-tight text-neutral-900 md:text-5xl">
-                {event.name.replace(/ (\d{4})$/, ' deals $1')}
+                {event.name}
               </h2>
               <p className="mt-2 text-neutral-600">
                 {deals.length} of {summary.confirmed} are priced below what they usually sell for today.

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { isAffiliateUrl } from "@/lib/affiliate";
-import type { HomeDeal, HomeDeals } from "@/lib/blackFridayDeal";
+import type { HomeDeal, HomeDeals } from "@/lib/holidayDeal";
 import { realDeals } from "@/lib/priceCheck";
 import { loadPriceCheck } from "@/lib/priceCheckData";
-import { isBlackFridayWindow } from "@/lib/season";
+import { isHolidayDealsWindow } from "@/lib/season";
 
-// The real deals the landing page's Black Friday band leads with: the
-// products on /price-check/black-friday whose lowest confirmed price today
+// The real deals the landing page's Holiday Deals band leads with: the
+// products on /price-check/holiday-deals whose lowest confirmed price today
 // is below their usual range. It reads the same day-long data the page
 // does (lib/priceCheckData.ts), so it runs no searches of its own unless it
 // is the first to ask that day. The CDN keeps the answer for an hour, so
@@ -35,11 +35,11 @@ function pickHero(deals: HomeDeal[]): HomeDeal | null {
 }
 
 export async function GET() {
-  if (!isBlackFridayWindow(new Date())) {
+  if (!isHolidayDealsWindow(new Date())) {
     return NextResponse.json(EMPTY, { headers: { "Cache-Control": "no-store" } });
   }
   try {
-    const { rows } = await loadPriceCheck("black-friday");
+    const { rows } = await loadPriceCheck("holiday-deals");
     const all: HomeDeal[] = realDeals(rows)
       .filter((r) => r.image)
       .map((r) => ({
@@ -64,7 +64,7 @@ export async function GET() {
       headers: { "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" },
     });
   } catch (error) {
-    console.error("[black-friday-deals]", error instanceof Error ? error.message : String(error));
+    console.error("[holiday-deals]", error instanceof Error ? error.message : String(error));
     return NextResponse.json(EMPTY, { headers: { "Cache-Control": "no-store" } });
   }
 }
