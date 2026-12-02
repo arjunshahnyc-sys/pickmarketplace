@@ -22,15 +22,20 @@ export function isHolidaySeason(now: Date): boolean {
   return month === START_MONTH && now.getDate() >= START_DAY;
 }
 
-// The Black Friday feature on the landing page (a dark band under the hero
-// and a pill above the headline, both linking to /price-check/black-friday)
-// runs from 2026-11-20 through Cyber Monday, 2026-11-30, and then switches
-// itself off the same way: the visitor's clock, year pinned.
-const SALE_START_DAY = 20;
-const SALE_END_DAY = 30;
+// The Holiday Deals feature on the landing page (a dark band under the hero,
+// a pill above the headline and the first fold's deal card, all linking to
+// /price-check/holiday-deals), and the deal marks on search results, run from
+// 2026-11-20 through 2027-01-04 and then switch themselves off the same way:
+// the visitor's clock, dates pinned.
+//
+// It started as Black Friday (through 2026-11-30). On 2026-12-02 the owner
+// kept it as "Holiday Deals with Pick Marketplace", running through the
+// after-Christmas sales into the first weekend of January.
+const SALE_START = new Date(2026, 10, 20).getTime(); // 2026-11-20, local midnight
+const SALE_END = new Date(2027, 0, 5).getTime(); // 2027-01-05, local midnight (exclusive)
 
-/** True from November 20 through November 30, 2026, in the given date's local time. */
-export function isBlackFridayWindow(now: Date): boolean {
-  if (now.getFullYear() !== HOLIDAY_YEAR || now.getMonth() + 1 !== START_MONTH) return false;
-  return now.getDate() >= SALE_START_DAY && now.getDate() <= SALE_END_DAY;
+/** True from November 20, 2026 through January 4, 2027, in the given date's local time. */
+export function isHolidayDealsWindow(now: Date): boolean {
+  const t = now.getTime();
+  return t >= SALE_START && t < SALE_END;
 }

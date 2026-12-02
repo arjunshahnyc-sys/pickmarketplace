@@ -78,8 +78,8 @@ export interface Product {
   sizeCheck?: { url: string; size: string };
   /**
    * Signed /api/deal-check link, attached by performLiveSearch only while
-   * the Black Friday window is open and only to verified stores' US
-   * dollar listings (lib/blackFridayDeal.ts).
+   * the Holiday Deals window is open and only to verified stores' US
+   * dollar listings (lib/holidayDeal.ts).
    */
   dealCheck?: string;
   /**

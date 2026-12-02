@@ -1,4 +1,4 @@
-// "Black Friday deal" on a search result card.
+// "Holiday deal" on a search result card (built as the Black Friday deal).
 //
 // A search row carries a price and nothing else: no crossed-out price, no
 // sale flag. So the mark cannot come from the search. It comes from the
@@ -18,7 +18,7 @@
 // A lookup that is not clearly about the card (confirmsListing below) never
 // makes a mark.
 //
-// While the Black Friday window is open (lib/season.ts) the results page
+// While the Holiday Deals window is open (lib/season.ts) the results page
 // checks its first few cards from recognized stores by itself, the way a
 // size search checks sizes. Client-safe: no catalog or rule-set imports.
 
@@ -130,7 +130,7 @@ export function dealNote(result: DealCheckResult): string {
 
 /**
  * One real deal from the price check page, as the landing page's band shows
- * it (/api/black-friday-deals): a product whose lowest confirmed price today
+ * it (/api/holiday-deals): a product whose lowest confirmed price today
  * is below the range Google says it usually sells for.
  */
 export interface HomeDeal {

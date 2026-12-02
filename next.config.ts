@@ -63,23 +63,36 @@ const nextConfig: NextConfig = {
         destination: "https://pickmarketplace.app/:path*",
         permanent: true,
       },
-      // Short addresses people type or share for the Black Friday price
-      // check. Temporary on purpose: /black-friday can point at next year's
-      // page, and /price-check can become a real index later, without
-      // browsers having memorized the old target.
+      // The price check lived at /price-check/black-friday through Cyber
+      // Monday 2026 and has been Holiday Deals since 2026-12-02. The old
+      // address is shared and indexed, so it is sent on permanently.
+      {
+        source: "/price-check/black-friday",
+        destination: "/price-check/holiday-deals",
+        permanent: true,
+      },
+      // Short addresses people type or share. Temporary on purpose:
+      // /black-friday can point at next year's page, and /price-check can
+      // become a real index later, without browsers having memorized the
+      // old target.
+      {
+        source: "/holiday-deals",
+        destination: "/price-check/holiday-deals",
+        permanent: false,
+      },
       {
         source: "/cyber-monday",
-        destination: "/price-check/black-friday",
+        destination: "/price-check/holiday-deals",
         permanent: false,
       },
       {
         source: "/black-friday",
-        destination: "/price-check/black-friday",
+        destination: "/price-check/holiday-deals",
         permanent: false,
       },
       {
         source: "/price-check",
-        destination: "/price-check/black-friday",
+        destination: "/price-check/holiday-deals",
         permanent: false,
       },
     ];

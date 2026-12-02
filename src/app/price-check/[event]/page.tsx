@@ -7,7 +7,7 @@ import { PriceCheckView } from '@/components/PriceCheckView';
 import { getPriceCheckEvent, priceCheckProducts, realDeals, summarize } from '@/lib/priceCheck';
 import { loadPriceCheck } from '@/lib/priceCheckData';
 
-// A price check for a sale event (/price-check/black-friday): for each
+// A price check for a sale event (/price-check/holiday-deals): for each
 // electronics and appliance product in the comparison catalog, the lowest
 // price Pick could confirm today, the crossed-out price that store shows,
 // and the range Google says the product typically sells for, side by side
@@ -36,8 +36,8 @@ export async function generateMetadata({ params }: { params: Promise<{ event: st
   const { event: slug } = await params;
   const event = getPriceCheckEvent(slug);
   if (!event) return { title: 'Not found | Pick' };
-  const title = `${event.name} price check: find the true cheapest price | Pick`;
-  const description = `For ${priceCheckProducts().length} popular clothes, shoes, headphones, earbuds and dorm appliances: today's lowest confirmed price at a verified store, the store's crossed-out price, and the range Google says the product typically sells for. See whether a ${event.name} deal is really a deal.`;
+  const title = `${event.title}: find the true cheapest price | Pick`;
+  const description = `For ${priceCheckProducts().length} popular clothes, shoes, headphones, earbuds and dorm appliances: today's lowest confirmed price at a verified store, the store's crossed-out price, and the range Google says the product typically sells for. See whether a ${event.name.toLowerCase()} deal is really a deal.`;
   return {
     title,
     description,
@@ -68,7 +68,7 @@ export default async function PriceCheckPage({ params }: { params: Promise<{ eve
         summary={summarize(rows)}
         checkedAt={checkedAt}
         checkedLabel={formatCheckedDate(checkedAt)}
-        eventDayLabel={formatCheckedDate(`${event.date}T12:00:00Z`)}
+        endsLabel={formatCheckedDate(`${event.endsOn}T12:00:00Z`)}
         refreshHours={REVALIDATE_HOURS}
       />
       <Footer />

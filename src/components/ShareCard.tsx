@@ -109,7 +109,8 @@ export function PriceCheckShareCard({ eventName }: { eventName: string }) {
   return (
     <div style={frame}>
       <Brand right="pickmarketplace.app" />
-      <div style={{ display: 'flex', marginTop: 'auto', fontSize: 30, fontWeight: 700, letterSpacing: 10, color: MINT }}>
+      {/* Long names ("Holiday Deals with Pick Marketplace") get tighter tracking to stay on one line. */}
+      <div style={{ display: 'flex', marginTop: 'auto', fontSize: 30, fontWeight: 700, letterSpacing: eventName.length > 24 ? 5 : 10, color: MINT }}>
         {eventName.toUpperCase()}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', marginTop: 14, fontSize: 112, fontWeight: 900, lineHeight: 0.95, letterSpacing: -3 }}>

@@ -3,50 +3,51 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import type { HomeDeal, HomeDeals } from '@/lib/blackFridayDeal';
-import { isBlackFridayWindow } from '@/lib/season';
+import type { HomeDeal, HomeDeals } from '@/lib/holidayDeal';
+import { isHolidayDealsWindow } from '@/lib/season';
 
-// The Black Friday price check, featured on the landing page: a pill above
+// Holiday Deals with Pick Marketplace (the price check page), featured on
+// the landing page: a pill above
 // the headline (in the first fold on every screen) and a dark band right
 // under the hero, in the look of the page they link to
 // (PriceCheckView.tsx). The headline is the owner's, the same one that page
 // carries.
 //
-// Both are in the markup all year and hidden by CSS (.black-friday-only,
+// Both are in the markup all year and hidden by CSS (.holiday-deals-only,
 // globals.css) unless HolidayTheme.tsx has marked
-// <html data-sale="black-friday">, which it does from 2026-11-20 through
-// 2026-11-30 on the visitor's own clock (lib/season.ts). Nothing to remove
-// on December 1.
+// <html data-sale="holiday-deals">, which it does from 2026-11-20 through
+// 2027-01-04 on the visitor's own clock (lib/season.ts). Nothing to remove
+// on January 5.
 //
-// The band leads with the real deals (2026-11-27, owner: "Black Friday
-// deals", not more cheaper alternatives): up to four products from the price
+// The band leads with the real deals (2026-11-27, owner: real deals, not
+// more cheaper alternatives): up to four products from the price
 // check page that are below their usual price today, with photos. They come
-// from /api/black-friday-deals, which reads the page's own day-long data and
+// from /api/holiday-deals, which reads the page's own day-long data and
 // runs no searches of its own. Until they arrive, or if there are none, the
 // band is the plain headline and button.
 //
-// The links never prefetch: rendering /price-check/black-friday runs about a
+// The links never prefetch: rendering /price-check/holiday-deals runs about a
 // hundred paid searches. The page is cached for a day, so more visitors from
 // here do not mean more searches.
 //
 // The event's name is written out here and not read from lib/priceCheck.ts,
 // which would pull the whole exact-item rule set into the landing page's
 // bundle. Next year's event is a new decision anyway (the dates are pinned).
-// Cyber Monday since 2026-11-29 (owner: Black Friday is done). The component
-// and file names keep the name the feature was built under.
-const EVENT_NAME = 'Cyber Monday 2026';
-const HREF = '/price-check/black-friday';
+// Built for Black Friday, renamed Cyber Monday on 2026-11-29, and Holiday
+// Deals with Pick Marketplace since 2026-12-02 (owner).
+const EVENT_NAME = 'Holiday Deals with Pick Marketplace';
+const HREF = '/price-check/holiday-deals';
 
-export function BlackFridayPill() {
+export function HolidayDealsPill() {
   return (
-    <p className="black-friday-only mb-4">
+    <p className="holiday-deals-only mb-4">
       <Link
         href={HREF}
         prefetch={false}
         className="group inline-flex min-h-11 items-center gap-2 rounded-full bg-[#07110F] py-2 pl-4 pr-3.5 text-sm font-semibold text-white transition hover:bg-[#14524B] md:min-h-0"
       >
         <span className="h-2 w-2 rounded-full bg-[#8DEBDD]" aria-hidden="true" />
-        Cyber Monday price check
+        Holiday Deals with Pick Marketplace
         <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
       </Link>
     </p>
@@ -57,7 +58,7 @@ export function BlackFridayPill() {
 // Null for anything that is not a usable answer.
 let homeDeals: Promise<HomeDeals | null> | null = null;
 function loadHomeDeals(): Promise<HomeDeals | null> {
-  homeDeals ??= fetch('/api/black-friday-deals')
+  homeDeals ??= fetch('/api/holiday-deals')
     .then((r) => (r.ok ? (r.json() as Promise<HomeDeals>) : null))
     .then((d) => (d && Array.isArray(d.deals) ? d : null))
     .catch(() => null);
@@ -96,11 +97,11 @@ function DealTile({ deal }: { deal: HomeDeal }) {
   );
 }
 
-export function BlackFridayBand() {
+export function HolidayDealsBand() {
   const [data, setData] = useState<HomeDeals | null>(null);
   useEffect(() => {
     // Nothing is asked for outside the window: the band is hidden then.
-    if (!isBlackFridayWindow(new Date())) return;
+    if (!isHolidayDealsWindow(new Date())) return;
     let live = true;
     loadHomeDeals().then((d) => {
       if (live && d && (d.deals.length > 0 || d.hero)) setData(d);
@@ -112,7 +113,7 @@ export function BlackFridayBand() {
   const deals = data?.deals ?? [];
 
   return (
-    <section aria-labelledby="black-friday-band" className="black-friday-only relative overflow-hidden bg-[#07110F] text-white">
+    <section aria-labelledby="holiday-deals-band" className="holiday-deals-only relative overflow-hidden bg-[#07110F] text-white">
       {/* Two soft lights behind the type; decoration only. */}
       <div aria-hidden="true" className="pointer-events-none absolute -left-32 -top-40 h-[28rem] w-[28rem] rounded-full bg-[#2A9D8F]/25 blur-3xl" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-48 right-[-8rem] h-[26rem] w-[26rem] rounded-full bg-[#8DEBDD]/10 blur-3xl" />
@@ -121,10 +122,10 @@ export function BlackFridayBand() {
           <>
             <p className="text-sm font-semibold uppercase tracking-[0.3em] text-[#8DEBDD] md:text-base">Real deals today</p>
             <h2
-              id="black-friday-band"
+              id="holiday-deals-band"
               className="mt-4 max-w-4xl text-[2.5rem] font-black uppercase leading-[0.95] tracking-tight sm:text-6xl md:text-7xl"
             >
-              Cyber Monday deals 2026
+              Holiday deals with Pick Marketplace
             </h2>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/75">
               Priced below what they usually sell for. Checked today.
@@ -139,7 +140,7 @@ export function BlackFridayBand() {
           <>
             <p className="text-sm font-semibold uppercase tracking-[0.3em] text-[#8DEBDD] md:text-base">{EVENT_NAME}</p>
             <h2
-              id="black-friday-band"
+              id="holiday-deals-band"
               className="mt-4 max-w-4xl text-[2.5rem] font-black uppercase leading-[0.95] tracking-tight sm:text-6xl md:text-7xl"
             >
               Find the true cheapest price
@@ -163,7 +164,7 @@ export function BlackFridayBand() {
 }
 
 /**
- * The first fold's proof card. In the Black Friday window it is the real
+ * The first fold's proof card. While Holiday Deals runs it is the real
  * deals from today's price check, one at a time (2026-11-27, owner: a Black
  * Friday deal in place of the Sony example; 2026-11-28, owner: the deals
  * rotate, a new one about every five seconds). The rest of the year, or when
@@ -171,7 +172,7 @@ export function BlackFridayBand() {
  *
  * The server always renders the fallback (the window is the visitor's
  * clock). In the window, CSS keeps that fallback invisible but in place
- * (.black-friday-waits, globals.css) until the deals have answered, so the
+ * (.holiday-deals-waits, globals.css) until the deals have answered, so the
  * example is not seen flashing by before the deal replaces it. No answer
  * within a few seconds (the day's first visitor waits on the searches)
  * shows the example after all.
@@ -239,13 +240,13 @@ function HeroDeal({ deal, shown }: { deal: HomeDeal; shown: boolean }) {
   );
 }
 
-export function BlackFridayHero({ fallback }: { fallback: ReactNode }) {
+export function HolidayDealsHero({ fallback }: { fallback: ReactNode }) {
   // null: not answered yet (and, outside the window, never asked).
   const [state, setState] = useState<HomeDeals | 'none' | null>(null);
   const [index, setIndex] = useState(0);
   const [held, setHeld] = useState(false);
   useEffect(() => {
-    if (!isBlackFridayWindow(new Date())) return;
+    if (!isHolidayDealsWindow(new Date())) return;
     let live = true;
     const giveUp = new Promise<null>((resolve) => setTimeout(() => resolve(null), HERO_WAIT_MS));
     Promise.race([loadHomeDeals(), giveUp]).then((d) => {
@@ -266,7 +267,7 @@ export function BlackFridayHero({ fallback }: { fallback: ReactNode }) {
     return () => clearTimeout(turn);
   }, [count, held, index]);
 
-  if (state === null) return <div className="black-friday-waits">{fallback}</div>;
+  if (state === null) return <div className="holiday-deals-waits">{fallback}</div>;
   if (state === 'none') return <>{fallback}</>;
   const rotation = [state.hero!, ...state.deals];
   return (
@@ -281,7 +282,7 @@ export function BlackFridayHero({ fallback }: { fallback: ReactNode }) {
       <div className="mb-4 flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#07110F] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white">
           <span className="h-1.5 w-1.5 rounded-full bg-[#8DEBDD]" aria-hidden="true" />
-          Cyber Monday deal
+          Holiday deal
         </span>
         <span className="text-xs text-neutral-500">Checked today</span>
       </div>

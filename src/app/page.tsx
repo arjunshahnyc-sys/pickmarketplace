@@ -27,7 +27,7 @@ import Header from '@/components/Header';
 import { TrustedBy } from '@/components/TrustedBy';
 import { HeroHeadline } from '@/components/HeroHeadline';
 import { HolidayGiftLine, HolidaySnow } from '@/components/HolidayTheme';
-import { BlackFridayBand, BlackFridayHero, BlackFridayPill } from '@/components/BlackFridayFeature';
+import { HolidayDealsBand, HolidayDealsHero, HolidayDealsPill } from '@/components/HolidayDealsFeature';
 import { PopularComparisons } from '@/components/PopularComparisons';
 import { GlobalMarketplaceSection } from '@/components/GlobalMarketplaceSection';
 import ComparisonResult, { type ComparisonResultData } from '@/components/ComparisonResult';
@@ -44,7 +44,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { addSearch } from '@/lib/searchHistory';
 import SizePicker from '@/components/SizePicker';
 import SpinningBag from '@/components/SpinningBag';
-import { AUTO_DEAL_CHECKS, MAX_DEAL_ATTEMPTS, type DealCheckResult } from '@/lib/blackFridayDeal';
+import { AUTO_DEAL_CHECKS, MAX_DEAL_ATTEMPTS, type DealCheckResult } from '@/lib/holidayDeal';
 import {
   lastSearchKey,
   readLastSearch,
@@ -174,7 +174,7 @@ export default function Home() {
   const [sizeVerdicts, setSizeVerdicts] = useState<Record<string, SizeCheckResult>>({});
   const [autoCheck, setAutoCheck] = useState<{ key: string; phase: 'pending' | 'checking' | 'done' } | null>(null);
   const autoCheckKey = useRef<string | null>(null);
-  // Black Friday deals (lib/blackFridayDeal.ts): while the window is open
+  // Holiday deals (lib/holidayDeal.ts): while the window is open
   // the search response carries a deal-check link on recognized stores'
   // listings, and the first few cards are checked without being asked.
   // Answers by product id; `dealChecked` is the result set they belong to.
@@ -478,7 +478,7 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoCheck, isLoading, filteredResults]);
 
-  // The automatic Black Friday check: once per result set, down the cards
+  // The automatic holiday deal check: once per result set, down the cards
   // that carry a deal-check link in the order the shopper sees them, a few
   // at a time, until enough lookups have answered (see AUTO_DEAL_CHECKS).
   useEffect(() => {
@@ -599,7 +599,7 @@ export default function Home() {
               className={hasSearched ? 'max-w-2xl' : 'lg:col-span-6'}
             >
               {/* Hero Text First on Mobile, Search Second */}
-              {!hasSearched && <BlackFridayPill />}
+              {!hasSearched && <HolidayDealsPill />}
               {!hasSearched && <HolidayGiftLine />}
               <HeroHeadline className={`text-5xl md:text-6xl font-bold tracking-tight leading-[1.08] text-[#14524B] max-w-[16ch] ${hasSearched ? 'hidden md:block' : ''}`}>
                 Find a cheaper product.
@@ -641,17 +641,17 @@ export default function Home() {
                 transition={reduceMotion ? { duration: 0 } : { duration: 0.8, ease: 'easeOut', delay: 0.2 }}
                 className="lg:col-span-6"
               >
-                {/* In the Black Friday window: one real deal from today's price
+                {/* While Holiday Deals runs: one real deal from today's price
                     check; otherwise the standing example. */}
-                <BlackFridayHero fallback={<ComparisonResult data={HERO_COMPARISON} />} />
+                <HolidayDealsHero fallback={<ComparisonResult data={HERO_COMPARISON} />} />
               </motion.div>
             )}
           </div>
         </section>
 
-        {/* Black Friday: the price check page, featured right under the
-            first fold through Cyber Monday (see BlackFridayFeature.tsx). */}
-        {!hasSearched && <BlackFridayBand />}
+        {/* Holiday Deals: the price check page, featured right under the
+            first fold through January 4 (see HolidayDealsFeature.tsx). */}
+        {!hasSearched && <HolidayDealsBand />}
 
         {/* How Pick makes money: one prominent line, wording tied to
             affiliateLinksEnabled() so it can't drift from what links do */}

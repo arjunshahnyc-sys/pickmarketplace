@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { confirmsListing, dealNote, dealVerdict, parseDollarPrice, parseTypicalRange } from '../blackFridayDeal';
+import { confirmsListing, dealNote, dealVerdict, parseDollarPrice, parseTypicalRange } from '../holidayDeal';
 import { buildDealCheckUrl, verifyDealCheckParams } from '../outbound';
 import type { Product } from '../types';
 

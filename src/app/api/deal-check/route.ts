@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { confirmsListing, dealVerdict, NO_DEAL, parseDollarPrice, type DealCheckResult } from "@/lib/blackFridayDeal";
+import { confirmsListing, dealVerdict, NO_DEAL, parseDollarPrice, type DealCheckResult } from "@/lib/holidayDeal";
 import { lookupProduct, sameSeller, verifyDealCheckParams } from "@/lib/outbound";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 import { refreshSearchBudget, spendingPaused } from "@/lib/searchBudget";
-import { isBlackFridayWindow } from "@/lib/season";
+import { isHolidayDealsWindow } from "@/lib/season";
 
-// Whether a result card is a Black Friday deal (lib/blackFridayDeal.ts has
+// Whether a result card is a holiday deal (lib/holidayDeal.ts has
 // the rule). One paid product lookup (2 Serper credits), through the cache
 // it shares with /api/out, /api/size-check and /api/item, so a click after
 // a check is free. Only signed links are answered, so it can only be asked
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   const params = verifyDealCheckParams(req.nextUrl.searchParams);
   if (!params) return json(NO_DEAL, { status: 400 });
   // Links issued in the window stop being answered once it closes.
-  if (!isBlackFridayWindow(new Date())) return json(NO_DEAL);
+  if (!isHolidayDealsWindow(new Date())) return json(NO_DEAL);
 
   if (!checkRateLimit(req, RATE_LIMITS.dealCheck).ok) return json(NO_DEAL, { status: 429 });
 
