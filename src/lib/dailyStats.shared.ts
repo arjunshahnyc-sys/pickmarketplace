@@ -19,7 +19,7 @@
 // it; dailyStats.ts adds the one function that writes.
 
 
-export const STAT_METRICS = ['visit_new', 'visit_returning', 'visit_unmeasured', 'search', 'store_click'] as const;
+export const STAT_METRICS = ['visit_new', 'visit_returning', 'visit_unmeasured', 'search', 'store_click', 'extension_search'] as const;
 export type StatMetric = (typeof STAT_METRICS)[number];
 
 export function isStatMetric(value: unknown): value is StatMetric {

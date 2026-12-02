@@ -1,0 +1,274 @@
+:root {
+  --teal: #2a9d8f;
+  --teal-dark: #21867a;
+  --ink: #1c1c1a;
+  --muted: #6b6b66;
+  --line: #e5e5e3;
+  --paper: #fafaf8;
+  --card: #ffffff;
+  --good: #e8f5f3;
+  --warn: #fff6e5;
+  --warn-ink: #8a5a00;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  width: 360px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+a {
+  color: var(--teal-dark);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+
+.bar img {
+  border-radius: 6px;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 16px;
+  flex: 1;
+}
+
+.bar-link {
+  font-size: 12px;
+}
+
+main {
+  padding: 12px 14px 4px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.page {
+  margin-bottom: 12px;
+}
+
+.page-name {
+  margin: 0;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.page-price {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+.search {
+  margin-bottom: 12px;
+}
+
+.search-row {
+  display: flex;
+  gap: 6px;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  font: inherit;
+  color: inherit;
+}
+
+.search input:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+
+button,
+.button {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--teal);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+
+button:hover,
+.button:hover {
+  background: var(--teal-dark);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.status {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.status:empty {
+  display: none;
+}
+
+.status.error {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--warn);
+  color: var(--warn-ink);
+}
+
+.verdict {
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.verdict.good {
+  background: var(--good);
+  border-color: #cfe9e5;
+}
+
+.verdict-head {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.verdict-sub {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.verdict-sub:empty {
+  display: none;
+}
+
+.verdict .button {
+  margin-top: 10px;
+}
+
+.list {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.offer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.offer:hover {
+  background: var(--paper);
+}
+
+.offer img,
+.offer .no-image {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: contain;
+  background: var(--paper);
+}
+
+.offer-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.offer-store {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.offer-title {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.offer-tags {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.offer-tags .caution {
+  color: var(--warn-ink);
+}
+
+.offer-price {
+  flex: none;
+  font-weight: 700;
+  text-align: right;
+}
+
+.offer-price small {
+  display: block;
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--teal-dark);
+}
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}

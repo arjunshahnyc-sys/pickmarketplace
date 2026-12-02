@@ -1,0 +1,394 @@
+// The popup: everything the extension does happens here, and only after
+// the shopper clicks the Pick icon.
+//
+//   1. Read the product from the tab the shopper clicked on (lib/detect.js).
+//   2. If the page is a product page, ask Pick about it, once. Any other
+//      page gets a search box and nothing is asked until the shopper
+//      searches.
+//   3. Draw the answer.
+//
+// Every question to Pick is a paid search on Pick's side, so an answer is
+// kept for 30 minutes (the same time Pick itself keeps one) and reopening
+// the popup on the same product asks nothing.
+//
+// Everything from the page or from Pick is drawn as text (textContent),
+// never as markup, and links are checked to be http(s) before they are
+// used.
+
+import { PICK_ORIGIN } from './config.js';
+import { detectProduct } from './lib/detect.js';
+import { buildQuery, formatUsd, isDollarPrice, normalizeQuery, parsePrice, sameStore, verdict } from './lib/query.js';
+
+const CACHE_TTL_MS = 30 * 60 * 1000;
+const CACHE_PREFIX = 'answer:';
+const MAX_CACHED = 30;
+const REQUEST_TIMEOUT_MS = 15000;
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  page: $('page'),
+  pageName: $('page-name'),
+  pagePrice: $('page-price'),
+  form: $('search'),
+  queryLabel: $('query-label'),
+  query: $('query'),
+  go: $('go'),
+  status: $('status'),
+  verdict: $('verdict'),
+  verdictHead: $('verdict-head'),
+  verdictSub: $('verdict-sub'),
+  verdictLink: $('verdict-link'),
+  offers: $('offers'),
+  offersTitle: $('offers-title'),
+  offersList: $('offers-list'),
+  twins: $('twins'),
+  twinsList: $('twins-list'),
+  foot: $('foot'),
+  footNote: $('foot-note'),
+  footLink: $('foot-link'),
+  openPick: $('open-pick'),
+};
+
+/** What the page told us; filled by start(). */
+const page = { price: null, host: '' };
+/** Only the newest search may draw. */
+let searchSerial = 0;
+
+function safeUrl(url) {
+  try {
+    const parsed = new URL(String(url));
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function setLink(anchor, url) {
+  const safe = safeUrl(url);
+  if (safe) anchor.href = safe;
+  else anchor.removeAttribute('href');
+  return Boolean(safe);
+}
+
+function setStatus(text, isError = false) {
+  els.status.textContent = text;
+  els.status.classList.toggle('error', isError);
+}
+
+function clearAnswer() {
+  for (const section of [els.verdict, els.offers, els.twins, els.foot]) section.hidden = true;
+  els.offersList.replaceChildren();
+  els.twinsList.replaceChildren();
+}
+
+// ── Cache ────────────────────────────────────────────────────────────────
+// chrome.storage.session lives in memory and is cleared when the browser
+// closes; nothing about what the shopper looked at is written to disk.
+
+const store = () => globalThis.chrome?.storage?.session;
+
+async function cacheGet(query) {
+  try {
+    const key = CACHE_PREFIX + normalizeQuery(query);
+    const found = (await store().get(key))[key];
+    if (found && typeof found.at === 'number' && Date.now() - found.at < CACHE_TTL_MS && found.data) return found.data;
+  } catch {
+    // No cache is only a slower popup.
+  }
+  return null;
+}
+
+async function cacheSet(query, data) {
+  try {
+    const area = store();
+    const all = await area.get(null);
+    const now = Date.now();
+    const mine = Object.entries(all).filter(([key]) => key.startsWith(CACHE_PREFIX));
+    const stale = mine.filter(([, value]) => !value || now - value.at >= CACHE_TTL_MS).map(([key]) => key);
+    const fresh = mine.filter(([key]) => !stale.includes(key)).sort((a, b) => a[1].at - b[1].at);
+    const overflow = fresh.slice(0, Math.max(0, fresh.length - (MAX_CACHED - 1))).map(([key]) => key);
+    if (stale.length + overflow.length > 0) await area.remove([...stale, ...overflow]);
+    await area.set({ [CACHE_PREFIX + normalizeQuery(query)]: { at: now, data } });
+  } catch {
+    // As above.
+  }
+}
+
+// ── Asking Pick ──────────────────────────────────────────────────────────
+
+const ERROR_TEXT = {
+  'rate-limited': 'That was a lot of searches in a row. Give it a minute and try again.',
+  paused: 'Pick has paused new price checks for today. Stores can still be searched on Pick.',
+  unavailable: 'Pick could not reach its price sources just now. Try again in a moment.',
+  'bad-query': 'Type a product name to search.',
+  offline: 'Pick could not be reached. Check your connection and try again.',
+};
+
+function searchUrlFor(query) {
+  return `${PICK_ORIGIN}/?q=${encodeURIComponent(query)}`;
+}
+
+function isAnswer(body) {
+  return (
+    body &&
+    typeof body === 'object' &&
+    ['same-item', 'closest', 'none'].includes(body.match) &&
+    Array.isArray(body.offers) &&
+    Array.isArray(body.twins)
+  );
+}
+
+/** Resolves to { data } or { error: code }. Never throws. */
+async function askPick(query) {
+  const cached = await cacheGet(query);
+  if (cached) return { data: cached };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${PICK_ORIGIN}/api/extension/compare?q=${encodeURIComponent(query)}`, {
+      signal: controller.signal,
+      credentials: 'omit',
+      cache: 'no-store',
+    });
+    let body = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    if (!response.ok) {
+      const code = body && typeof body.error === 'string' && ERROR_TEXT[body.error] ? body.error : 'unavailable';
+      return { error: response.status === 429 ? 'rate-limited' : code };
+    }
+    if (!isAnswer(body)) return { error: 'unavailable' };
+    await cacheSet(query, body);
+    return { data: body };
+  } catch {
+    return { error: 'offline' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ── Drawing ──────────────────────────────────────────────────────────────
+
+function node(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function validOffer(offer) {
+  return (
+    offer &&
+    typeof offer === 'object' &&
+    typeof offer.store === 'string' &&
+    offer.store.trim() !== '' &&
+    typeof offer.price === 'number' &&
+    Number.isFinite(offer.price) &&
+    offer.price > 0 &&
+    safeUrl(offer.link) !== null
+  );
+}
+
+function offerRow(offer, extraTag) {
+  const li = document.createElement('li');
+  const link = node('a', 'offer');
+  link.href = safeUrl(offer.link);
+  link.target = '_blank';
+  link.rel = 'noopener';
+
+  const imageUrl = typeof offer.image === 'string' && /^https:\/\//i.test(offer.image) ? offer.image : null;
+  if (imageUrl) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', () => img.replaceWith(node('span', 'no-image')));
+    img.src = imageUrl;
+    link.append(img);
+  } else {
+    link.append(node('span', 'no-image'));
+  }
+
+  const body = node('span', 'offer-body');
+  body.append(node('div', 'offer-store', offer.store));
+  if (typeof offer.title === 'string' && offer.title) body.append(node('div', 'offer-title', offer.title));
+  const tags = node('div', 'offer-tags');
+  const parts = [];
+  if (extraTag) parts.push({ text: extraTag });
+  if (offer.trust !== 'verified' && typeof offer.trustLabel === 'string') parts.push({ text: offer.trustLabel, caution: true });
+  if (typeof offer.condition === 'string' && offer.condition) parts.push({ text: offer.condition, caution: true });
+  parts.forEach((part, i) => {
+    if (i > 0) tags.append(' · ');
+    tags.append(node('span', part.caution ? 'caution' : '', part.text));
+  });
+  if (parts.length > 0) body.append(tags);
+  link.append(body);
+
+  const price = node('span', 'offer-price', formatUsd(offer.price));
+  link.append(price);
+  li.append(link);
+  return li;
+}
+
+function draw(data, query) {
+  clearAnswer();
+  setStatus('');
+
+  const best = validOffer(data.best) ? data.best : null;
+  const offers = data.offers.filter(validOffer);
+  const twins = data.twins.filter(validOffer);
+  const answer = { ...data, best, offers };
+  const v = verdict(answer, { pagePrice: page.price, host: page.host });
+  const allUrl = safeUrl(data.searchUrl) ?? searchUrlFor(query);
+
+  // Headline.
+  els.verdict.hidden = false;
+  els.verdict.classList.toggle('good', v.kind === 'cheaper');
+  els.verdictLink.hidden = true;
+  els.verdictSub.textContent = '';
+  if (v.kind === 'cheaper') {
+    els.verdictHead.textContent = `${formatUsd(v.saving)} less at ${v.top.store}`;
+    els.verdictSub.textContent = `${v.top.store} has it for ${formatUsd(v.top.price)}. This page: ${formatUsd(page.price)}.`;
+    els.verdictLink.textContent = `See it at ${v.top.store}`;
+    els.verdictLink.hidden = !setLink(els.verdictLink, v.top.link);
+  } else if (v.kind === 'good-price') {
+    els.verdictHead.textContent = 'This is a good price';
+    els.verdictSub.textContent = `The cheapest other trusted store Pick found is ${v.top.store} at ${formatUsd(v.top.price)}.`;
+  } else if (v.kind === 'price-only') {
+    els.verdictHead.textContent = `${formatUsd(v.top.price)} at ${v.top.store}`;
+    els.verdictSub.textContent = 'The cheapest trusted price Pick found.';
+    els.verdictLink.textContent = `See it at ${v.top.store}`;
+    els.verdictLink.hidden = !setLink(els.verdictLink, v.top.link);
+  } else if (v.kind === 'no-other-store') {
+    els.verdictHead.textContent = 'No other trusted store found';
+    els.verdictSub.textContent =
+      offers.length > 0 || best
+        ? 'Pick found this item, but not new at another store it trusts.'
+        : 'Pick found no other store selling this item.';
+  } else if (v.kind === 'closest') {
+    els.verdictHead.textContent = 'Pick could not confirm the exact item';
+    els.verdictSub.textContent = 'These are the closest matches at trusted stores. Check the name before comparing prices.';
+  } else {
+    els.verdictHead.textContent = 'No prices found';
+    els.verdictSub.textContent = 'Try a shorter name, such as the brand and model.';
+  }
+
+  // Listings: every listing except the one the headline already shows.
+  const listed = [best, ...offers].filter((offer) => offer && offer !== (els.verdictLink.hidden ? null : v.top));
+  if (listed.length > 0) {
+    els.offersTitle.textContent = data.match === 'closest' ? 'Closest matches' : 'Other stores';
+    for (const offer of listed) {
+      const here = sameStore(offer.store, page.host) ? 'This site' : '';
+      els.offersList.append(offerRow(offer, here));
+    }
+    els.offers.hidden = false;
+  }
+
+  if (twins.length > 0) {
+    for (const twin of twins) {
+      const shared = Array.isArray(twin.shared) ? twin.shared.filter((s) => typeof s === 'string' && s).slice(0, 2) : [];
+      els.twinsList.append(offerRow(twin, shared.join(', ')));
+    }
+    els.twins.hidden = false;
+  }
+
+  const checked = new Date(data.checkedAt);
+  const time = Number.isNaN(checked.getTime())
+    ? ''
+    : ` Checked ${checked.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
+  els.footNote.textContent = `Item prices, before shipping and tax.${time}`;
+  setLink(els.footLink, allUrl);
+  els.foot.hidden = false;
+}
+
+async function search(rawQuery) {
+  const query = rawQuery.replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (query.length < 2) {
+    clearAnswer();
+    setStatus(ERROR_TEXT['bad-query'], true);
+    return;
+  }
+  const serial = (searchSerial += 1);
+  clearAnswer();
+  setStatus('Checking prices…');
+  els.go.disabled = true;
+  const outcome = await askPick(query);
+  if (serial !== searchSerial) return;
+  els.go.disabled = false;
+  if (outcome.error) {
+    setStatus(ERROR_TEXT[outcome.error] ?? ERROR_TEXT.unavailable, true);
+    els.footNote.textContent = '';
+    setLink(els.footLink, searchUrlFor(query));
+    els.foot.hidden = false;
+    return;
+  }
+  draw(outcome.data, query);
+}
+
+// ── Start ────────────────────────────────────────────────────────────────
+
+async function currentTabId() {
+  // The end-to-end test opens this page in a tab of its own and names the
+  // tab to read; a shopper's popup always reads the tab it was opened on.
+  const asked = Number(new URLSearchParams(location.search).get('tab'));
+  if (Number.isInteger(asked) && asked > 0) return asked;
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab?.id ?? null;
+}
+
+async function readPage() {
+  try {
+    const tabId = await currentTabId();
+    if (tabId === null) return null;
+    const [injection] = await chrome.scripting.executeScript({ target: { tabId }, func: detectProduct });
+    const found = injection?.result;
+    return found && typeof found === 'object' ? found : null;
+  } catch {
+    // Chrome's own pages, the Web Store and PDFs cannot be read.
+    return null;
+  }
+}
+
+async function start() {
+  setLink(els.openPick, PICK_ORIGIN);
+  els.form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    search(els.query.value);
+  });
+
+  setStatus('Reading this page…');
+  const found = await readPage();
+  const name = typeof found?.name === 'string' ? found.name : '';
+  const host = typeof found?.host === 'string' ? found.host : '';
+  const query = found ? buildQuery({ name, brand: found.brand, siteName: found.siteName, host }) : '';
+  page.host = host;
+
+  if (found?.isProduct && query) {
+    const amount = parsePrice(found.priceText);
+    page.price = amount !== null && isDollarPrice(found.priceText, found.currency, host) ? amount : null;
+    els.pageName.textContent = name;
+    els.pagePrice.textContent =
+      page.price !== null ? `${formatUsd(page.price)} on ${host.replace(/^www\./, '')}` : host.replace(/^www\./, '');
+    els.page.hidden = false;
+    els.queryLabel.textContent = 'Pick searched for';
+    els.query.value = query;
+    await search(query);
+    return;
+  }
+
+  // Not a product page (or one that cannot be read): nothing is asked, and
+  // the box starts empty (a news headline is not a product to search for).
+  els.query.value = '';
+  setStatus(
+    found
+      ? 'This does not look like a product page. Search Pick for any product:'
+      : 'Pick cannot read this page. Search Pick for any product:'
+  );
+  els.query.focus();
+}
+
+start();

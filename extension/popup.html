@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pick</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <img src="icons/icon48.png" alt="" width="24" height="24" />
+      <span class="brand">Pick</span>
+      <a id="open-pick" class="bar-link" target="_blank" rel="noopener">Open Pick</a>
+    </header>
+
+    <main>
+      <section id="page" class="page" hidden>
+        <p class="eyebrow">On this page</p>
+        <p id="page-name" class="page-name"></p>
+        <p id="page-price" class="page-price"></p>
+      </section>
+
+      <form id="search" class="search" autocomplete="off">
+        <label for="query" id="query-label" class="eyebrow">Search Pick</label>
+        <div class="search-row">
+          <input id="query" name="q" type="text" maxlength="200" spellcheck="false" placeholder="Product name" />
+          <button id="go" type="submit">Search</button>
+        </div>
+      </form>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+
+      <section id="verdict" class="verdict" hidden>
+        <p id="verdict-head" class="verdict-head"></p>
+        <p id="verdict-sub" class="verdict-sub"></p>
+        <a id="verdict-link" class="button" target="_blank" rel="noopener" hidden></a>
+      </section>
+
+      <section id="offers" hidden>
+        <h2 id="offers-title" class="eyebrow"></h2>
+        <ul id="offers-list" class="list"></ul>
+      </section>
+
+      <section id="twins" hidden>
+        <h2 class="eyebrow">Cheaper lookalikes</h2>
+        <ul id="twins-list" class="list"></ul>
+      </section>
+    </main>
+
+    <footer id="foot" class="foot" hidden>
+      <span id="foot-note"></span>
+      <a id="foot-link" target="_blank" rel="noopener">See all results on Pick</a>
+    </footer>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

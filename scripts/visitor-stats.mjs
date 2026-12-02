@@ -27,6 +27,7 @@ const cols = [
   ['visit_unmeasured', 'unmeasured'],
   ['search', 'searches'],
   ['store_click', 'store clicks'],
+  ['extension_search', 'ext. searches'],
 ];
 const pad = (v, n) => String(v).padStart(n);
 console.log(`day         ${cols.map(([, label]) => pad(label, 13)).join('')}   returning share`);

@@ -66,8 +66,8 @@ describe('visitFromNote', () => {
 });
 
 describe('isStatMetric', () => {
-  it('accepts the five counted things and nothing else', () => {
-    for (const m of ['visit_new', 'visit_returning', 'visit_unmeasured', 'search', 'store_click']) {
+  it('accepts the six counted things and nothing else', () => {
+    for (const m of ['visit_new', 'visit_returning', 'visit_unmeasured', 'search', 'store_click', 'extension_search']) {
       expect(isStatMetric(m)).toBe(true);
     }
     expect(isStatMetric('pageview')).toBe(false);
