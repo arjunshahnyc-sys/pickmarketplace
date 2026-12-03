@@ -54,8 +54,8 @@ export function ExtensionTeaserSection() {
   return (
     <motion.section {...reveal()} className="max-w-5xl mx-auto px-6 pt-6 pb-4" aria-labelledby="extension-teaser-title">
       <div
-        className="relative overflow-clip border border-[#CFE9E5] p-8 md:p-10"
-        style={{ borderRadius: '12px', background: 'linear-gradient(135deg, #FFFFFF 0%, #E8F5F3 100%)' }}
+        className="quick-pick-card relative overflow-clip border border-[#CFE9E5] p-8 md:p-10"
+        style={{ borderRadius: '12px' }}
       >
         {/* A slow drifting glow, so the card is not a flat panel. */}
         {!reduced && (

@@ -10,6 +10,7 @@ import SavedListDrawer from "@/components/SavedListDrawer";
 import { SkipToContent } from "@/components/SkipToContent";
 import { HolidayTheme } from "@/components/HolidayTheme";
 import { OrganizationSchema, WebsiteSchema } from "@/components/StructuredData";
+import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 
 const dmSans = DM_Sans({
   subsets: ["latin"],
@@ -66,15 +67,25 @@ export const metadata: Metadata = {
   },
 };
 
-// The browser bar on phones matches the white header. The web app manifest
+// The browser bar on phones matches the header, light or dark, by the
+// device's setting. The web app manifest
 // (app/manifest.ts) is what lets a phone add the site to its home screen.
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#171C1B" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${dmSans.variable} ${ibmPlex.variable}`}>
+    // suppressHydrationWarning: the script below sets data-theme on this
+    // element before React loads, so its attributes differ from the server's.
+    <html lang="en" className={`${dmSans.variable} ${ibmPlex.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Light or dark, decided before the first paint (lib/theme.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body className="min-h-screen bg-pick-bg">
         <HolidayTheme />
         <SkipToContent />

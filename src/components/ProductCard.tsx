@@ -197,7 +197,7 @@ function ProductCard({
           <img
             src={product.image}
             alt=""
-            className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+            className="product-photo w-full h-full object-contain group-hover:scale-105 transition-transform"
             onError={() => setFailedImage(product.image)}
           />
         )}
@@ -298,7 +298,7 @@ function ProductCard({
           // label the text badge gave them.
           <span
             title={product.retailer}
-            className="inline-flex items-center justify-center w-[72px] h-5 shrink-0 rounded-full bg-gray-100"
+            className="logo-chip inline-flex items-center justify-center w-[72px] h-5 shrink-0 rounded-full bg-gray-100"
           >
             <img
               src={retailerLogo.src}

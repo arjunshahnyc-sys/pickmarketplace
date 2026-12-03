@@ -10,6 +10,7 @@ import { Globe, Search, ShieldCheck, ShoppingBag } from 'lucide-react';
 import { PickLogo } from './PickLogo';
 import InfoTip from './InfoTip';
 import { normalizeZip } from '@/lib/landedCost/usZip';
+import { ThemeToggle } from './ThemeToggle';
 
 // Destination + display currency for landed-cost estimates. Rendered only
 // behind LANDED_COST_ENABLED; changing the country snaps the currency to
@@ -267,6 +268,7 @@ export default function Header() {
               Cheaper alternatives
             </Link>
             {landedCostEnabled() && <DestinationPicker />}
+            <ThemeToggle className="p-2" />
             <SavedListButton />
 
             {isAuthenticated && (
@@ -312,6 +314,7 @@ export default function Header() {
           >
             <Search className="w-5 h-5" aria-hidden="true" />
           </button>
+          <ThemeToggle className="p-3" />
           <SavedListButton />
           {(landedCostEnabled() || isAuthenticated) && (
           <button

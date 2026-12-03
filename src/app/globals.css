@@ -3,17 +3,22 @@
 /* Tailwind only generates utilities for tokens declared in @theme — without
    this block every pick-* and font-heading/font-body class silently compiles
    to nothing. The font vars are set on <html> by next/font in layout.tsx. */
-@theme inline {
+@theme {
+  /* Not "inline": utilities read these through var(), so the dark theme at
+     the end of this file can change them in one place. */
   --color-pick-teal: #2A9D8F;
   --color-pick-bg: #FFFFFF;
   --color-pick-border: rgba(0, 0, 0, 0.1);
   --color-pick-muted: rgba(0, 0, 0, 0.6);
+}
 
+@theme inline {
   --font-heading: var(--font-dm-sans), system-ui, sans-serif;
   --font-body: var(--font-ibm-plex), system-ui, sans-serif;
 }
 
-/* CRITICAL: Light mode only - white backgrounds, black text, teal accents */
+/* Light is the base: white backgrounds, black text, teal accents. The dark
+   theme is one block at the end of this file (html[data-theme="dark"]). */
 
 html {
   color-scheme: light;
@@ -40,8 +45,8 @@ html {
 
 /* Light mode base - white background, black text */
 body {
-  background-color: #FFFFFF;
-  color: #000000;
+  background-color: var(--background);
+  color: var(--foreground);
   font-family: var(--font-ibm-plex), system-ui, sans-serif;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -650,4 +655,208 @@ html[data-season="holiday"] .holiday-wrap {
   .card-in {
     animation: none;
   }
+}
+
+/* The Quick Pick announcement card (ExtensionTeaserSection.tsx). */
+.quick-pick-card {
+  background: linear-gradient(135deg, #FFFFFF 0%, #E8F5F3 100%);
+}
+html[data-theme="dark"] .quick-pick-card {
+  background: linear-gradient(135deg, #171C1B 0%, #12302C 100%);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Dark theme (2026-12-02)
+
+   <html data-theme="dark"> is set before first paint by the script in
+   app/layout.tsx: the shopper's own choice (ThemeToggle, kept in this
+   browser) or, with no choice made, the device's setting.
+
+   The site's colors are written as Tailwind classes in about fifty files:
+   white, black at some strength, three teals, and a few palette tints. So
+   the dark theme is done here, centrally, in three moves:
+
+     1. Tailwind's own color variables are re-pointed. Black becomes the
+        light text color, so text-black/60, border-black/10 and bg-black/5
+        all turn over by themselves; the gray scales are reversed; the pale
+        status tints (red-50, amber-50...) become deep ones.
+     2. White is NOT re-pointed, because text-white sits on teal buttons and
+        dark cards and must stay white. Instead the handful of classes that
+        paint a white SURFACE are given the dark surface color.
+     3. The teals that are text on a light page (#14524B, #1F7A6F) are too
+        dark to read on a dark one and get lighter stand-ins; the few pale
+        hex backgrounds get deep ones.
+
+   A component that needs something else in dark can use the selector
+   html[data-theme="dark"] itself. Tailwind's dark: variant is not set up.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #0F1312;
+  --foreground: #EEF2F1;
+  --surface: #171C1B;
+  --surface-raised: #1E2524;
+  --border: rgba(255, 255, 255, 0.12);
+  --muted: rgba(238, 242, 241, 0.65);
+
+  --color-pick-bg: #0F1312;
+  --color-pick-border: rgba(255, 255, 255, 0.12);
+  --color-pick-muted: rgba(238, 242, 241, 0.65);
+
+  /* 1. Black is the ink. */
+  --color-black: #EEF2F1;
+
+  /* The neutral scales, reversed. */
+  --color-gray-50: #171C1B;   --color-neutral-50: #171C1B;   --color-slate-50: #171C1B;   --color-zinc-50: #171C1B;   --color-stone-50: #171C1B;
+  --color-gray-100: #1E2524;  --color-neutral-100: #1E2524;  --color-slate-100: #1E2524;  --color-zinc-100: #1E2524;  --color-stone-100: #1E2524;
+  --color-gray-200: #2B3432;  --color-neutral-200: #2B3432;  --color-slate-200: #2B3432;  --color-zinc-200: #2B3432;  --color-stone-200: #2B3432;
+  --color-gray-300: #3B4644;  --color-neutral-300: #3B4644;  --color-slate-300: #3B4644;  --color-zinc-300: #3B4644;  --color-stone-300: #3B4644;
+  --color-gray-400: #6F7B79;  --color-neutral-400: #6F7B79;  --color-slate-400: #6F7B79;  --color-zinc-400: #6F7B79;  --color-stone-400: #6F7B79;
+  --color-gray-500: #94A09E;  --color-neutral-500: #94A09E;  --color-slate-500: #94A09E;  --color-zinc-500: #94A09E;  --color-stone-500: #94A09E;
+  --color-gray-600: #B0BAB8;  --color-neutral-600: #B0BAB8;  --color-slate-600: #B0BAB8;  --color-zinc-600: #B0BAB8;  --color-stone-600: #B0BAB8;
+  --color-gray-700: #C9D1CF;  --color-neutral-700: #C9D1CF;  --color-slate-700: #C9D1CF;  --color-zinc-700: #C9D1CF;  --color-stone-700: #C9D1CF;
+  --color-gray-800: #DFE5E3;  --color-neutral-800: #DFE5E3;  --color-slate-800: #DFE5E3;  --color-zinc-800: #DFE5E3;  --color-stone-800: #DFE5E3;
+  --color-gray-900: #EEF2F1;  --color-neutral-900: #EEF2F1;  --color-slate-900: #EEF2F1;  --color-zinc-900: #EEF2F1;  --color-stone-900: #EEF2F1;
+  --color-gray-950: #F7F9F8;  --color-neutral-950: #F7F9F8;  --color-slate-950: #F7F9F8;  --color-zinc-950: #F7F9F8;  --color-stone-950: #F7F9F8;
+
+  /* Status tints: pale panels go deep, dark text goes light. The 500s (icons,
+     borders) read on both and are left alone. */
+  --color-red-50: #2A1615;     --color-red-100: #3A1B1A;    --color-red-200: #5C2625;    --color-red-300: #7F2F2D;
+  --color-red-600: #F2625F;    --color-red-700: #F79693;    --color-red-800: #FBBDBB;    --color-red-900: #FDD8D7;
+  --color-amber-50: #2A2110;   --color-amber-100: #3A2D12;  --color-amber-200: #5C4517;  --color-amber-300: #7A5B1C;
+  --color-amber-600: #F0A92B;  --color-amber-700: #F5BD4F;  --color-amber-800: #F9D27F;  --color-amber-900: #FCE5B0;
+  --color-yellow-50: #29250F;  --color-yellow-100: #393311; --color-yellow-200: #5A5016; --color-yellow-300: #776A1B;
+  --color-yellow-600: #E8C52B; --color-yellow-700: #EFD452; --color-yellow-800: #F5E283; --color-yellow-900: #FAEEB4;
+  --color-orange-50: #2A1B10;  --color-orange-100: #3A2412; --color-orange-200: #5C3717;
+  --color-orange-600: #F58A3C; --color-orange-700: #F8A566; --color-orange-800: #FBC399;
+  --color-green-50: #10251A;   --color-green-100: #143321;  --color-green-200: #1D5434;  --color-green-300: #25703F;
+  --color-green-600: #3FCB77;  --color-green-700: #6BDB97;  --color-green-800: #9AE8B8;  --color-green-900: #C4F2D6;
+  --color-emerald-50: #0F2620; --color-emerald-100: #12342B; --color-emerald-200: #1A5545;
+  --color-emerald-600: #34CDA0; --color-emerald-700: #63DBB7; --color-emerald-800: #95E8CF;
+  --color-blue-50: #111F33;    --color-blue-100: #152943;   --color-blue-200: #1F3F6B;
+  --color-blue-600: #5B9DF5;   --color-blue-700: #82B5F8;   --color-blue-800: #A9CCFA;   --color-blue-900: #CFE2FC;
+  --color-teal-50: #0F2522;    --color-teal-100: #12332F;   --color-teal-200: #1A544D;
+  --color-teal-600: #3DB8A9;   --color-teal-700: #5CC4B6;   --color-teal-800: #8DD9CE;   --color-teal-900: #BDEAE3;
+}
+
+/* 2. White surfaces. */
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] [class~="hover:bg-white"]:hover {
+  background-color: var(--surface);
+}
+html[data-theme="dark"] [class~="bg-white/95"],
+html[data-theme="dark"] [class~="bg-white/90"] {
+  background-color: color-mix(in oklab, var(--surface) 94%, transparent);
+}
+html[data-theme="dark"] [class~="bg-white/85"],
+html[data-theme="dark"] [class~="bg-white/80"] {
+  background-color: color-mix(in oklab, var(--surface) 85%, transparent);
+}
+html[data-theme="dark"] [class~="bg-white/60"],
+html[data-theme="dark"] [class~="bg-white/50"] {
+  background-color: color-mix(in oklab, var(--surface) 60%, transparent);
+}
+/* A ring that separates a mark from the white track under it. */
+html[data-theme="dark"] .ring-white {
+  --tw-ring-color: var(--surface);
+}
+
+/* Black used as a shade over the page, or as a solid chip: still dark. */
+html[data-theme="dark"] [class~="bg-black/50"],
+html[data-theme="dark"] [class~="bg-black/40"] {
+  background-color: rgba(0, 0, 0, 0.62);
+}
+html[data-theme="dark"] [class~="bg-black"] {
+  background-color: var(--color-pick-teal);
+}
+
+/* 3. Teals that are ink on a light page. */
+html[data-theme="dark"] [class~="text-[#14524B]"],
+html[data-theme="dark"] [class~="hover:text-[#14524B]"]:hover {
+  color: #8DD9CE;
+}
+html[data-theme="dark"] [class~="text-[#1F7A6F]"],
+html[data-theme="dark"] [class~="hover:text-[#1F7A6F]"]:hover,
+html[data-theme="dark"] .group:hover [class~="group-hover:text-[#1F7A6F]"] {
+  color: #5CC4B6;
+}
+html[data-theme="dark"] [class~="text-[#1F7A6F]/70"] {
+  color: rgba(92, 196, 182, 0.75);
+}
+html[data-theme="dark"] [class~="border-[#14524B]"] {
+  border-color: #5CC4B6;
+}
+html[data-theme="dark"] [class~="text-[#D64545]"] {
+  color: #F2625F;
+}
+
+/* Pale hex surfaces. */
+html[data-theme="dark"] [class~="bg-[#FAFAF8]"] {
+  background-color: var(--surface);
+}
+html[data-theme="dark"] [class~="bg-[#F0F0EC]"],
+html[data-theme="dark"] [class~="bg-[#EEEEEA]"] {
+  background-color: var(--surface-raised);
+}
+html[data-theme="dark"] [class~="bg-[#E8F5F3]"] {
+  background-color: #12302C;
+}
+html[data-theme="dark"] [class~="border-[#CFE9E5]"] {
+  border-color: #1F4D46;
+}
+html[data-theme="dark"] [class~="bg-[#14524B]/5"] {
+  background-color: rgba(126, 206, 194, 0.08);
+}
+
+/* Product photos are shot on white. On the light page they are blended into
+   their tinted wells (mix-blend-multiply); on a dark well that would turn
+   the photo black, so in dark the well itself is white and the blend is off. */
+html[data-theme="dark"] img.mix-blend-multiply {
+  mix-blend-mode: normal;
+}
+html[data-theme="dark"] :has(> img.mix-blend-multiply),
+html[data-theme="dark"] :has(> img.product-photo) {
+  background-color: #FFFFFF;
+}
+
+/* Store logos are dark artwork: their chips stay light, and the strip of
+   logos on the landing page is shown as light silhouettes. */
+html[data-theme="dark"] .logo-chip {
+  background-color: #E9EDEC;
+}
+/* The strip's edge fades are white overlays; in dark the strip fades out
+   with a mask instead. */
+html[data-theme="dark"] .rfm-overlay {
+  display: none;
+}
+html[data-theme="dark"] .rfm-marquee-container {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 100px, #000 calc(100% - 100px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 100px, #000 calc(100% - 100px), transparent);
+}
+html[data-theme="dark"] .rfm-marquee-container img {
+  filter: brightness(0) invert(1);
+}
+
+/* A white button on one of the always-dark bands stays white. */
+html[data-theme="dark"] [class~="bg-white"][class~="text-[#07110F]"] {
+  background-color: #FFFFFF;
+}
+
+/* The landing headline's ink (HeroHeadline.tsx). */
+html[data-theme="dark"] {
+  --hero-ink: #EEF2F1;
+}
+
+/* Pieces of this file that name a light color outright. */
+html[data-theme="dark"] .shimmer {
+  background: linear-gradient(to right, #1E2524 0%, #2B3432 20%, #1E2524 40%, #1E2524 100%);
+  background-size: 1000px 100%;
+}
+html[data-theme="dark"] input[type="text"]:hover:not(:focus):not(:disabled) {
+  border-color: #4A5654;
+}
+html[data-theme="dark"][data-season="holiday"] .holiday-wrap {
+  background-color: var(--surface);
 }

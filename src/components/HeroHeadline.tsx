@@ -32,7 +32,9 @@ import {
 } from 'motion/react';
 
 /** The headline's color, the brand's deep teal. */
-const INK = '#14524B';
+// A variable so the dark theme can swap the ink (globals.css); the fallback
+// is the light page's deep teal.
+const INK = 'var(--hero-ink, #14524B)';
 /** The light: the brand teal at the edges of the band, a bright mint at its core. */
 const LIGHT_EDGE = '#2A9D8F';
 const LIGHT_CORE = '#8DEBDD';
