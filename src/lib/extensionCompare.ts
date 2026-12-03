@@ -24,9 +24,12 @@
 // Cancelling Headphones", and the popup announced "$210.00 less at Target"
 // while Target sold the new pair from $199.99 to $399.99. The feed has no
 // condition field, so the price is the evidence: a would-be best price is
-// held back (holdsBack) when it sits at or under what refurbished and used
-// units of the same item go for, or far under every other verified store.
-// A held listing stays in the list, labeled, and is never the saving.
+// held back (holdsBack) when no other verified store is near it and it
+// sits at or under the cheapest refurbished or used unit of the same item,
+// or far under every other verified store. A price two verified stores
+// agree on is the going price and is never held (the WH-1000XM6 at $348
+// at Best Buy, Adorama and Macy's the same day). A held listing stays in
+// the list, labeled, and is never the saving.
 //
 // When Pick cannot tell which listings are the searched item (no cluster
 // passes pickAnchor's bar), `match` is 'closest': the popup shows verified
@@ -46,6 +49,8 @@ export const MAX_EXTENSION_TWINS = 3;
 export const UNUSUALLY_LOW_SHARE = 0.75;
 /** ...when at least this many other verified stores list the item new. */
 export const UNUSUALLY_LOW_MIN_STORES = 2;
+/** Another verified store within this share above a price confirms it. */
+export const CONFIRMING_PRICE_SHARE = 1.1;
 /** What a held listing is labeled with, in place of a condition. */
 export const UNUSUALLY_LOW_LABEL = 'Unusually low price. Check it is new';
 
@@ -145,10 +150,13 @@ const SECONDHAND = new Set<string | null>([CONDITION_LABELS.refurbished, CONDITI
  */
 function holdsBack(candidate: Judged, credible: Judged[], sameItem: Judged[]): boolean {
   const price = candidate.offer.price;
-  // At or under a refurbished, used or open-box unit of the same item.
-  if (sameItem.some((j) => SECONDHAND.has(j.offer.condition) && j.offer.price >= price)) return true;
-  // Far under every other verified store.
   const others = onePerStore(credible.filter((j) => storeKey(j) !== storeKey(candidate)));
+  // Another verified store sells it new for about the same: the going price.
+  if (others.length > 0 && others[0].offer.price <= price * CONFIRMING_PRICE_SHARE) return false;
+  // At or under the cheapest refurbished, used or open-box unit of the same item.
+  const secondhand = sameItem.filter((j) => SECONDHAND.has(j.offer.condition)).map((j) => j.offer.price);
+  if (secondhand.length > 0 && price <= Math.min(...secondhand)) return true;
+  // Far under every other verified store.
   return others.length >= UNUSUALLY_LOW_MIN_STORES && price < others[0].offer.price * UNUSUALLY_LOW_SHARE;
 }
 

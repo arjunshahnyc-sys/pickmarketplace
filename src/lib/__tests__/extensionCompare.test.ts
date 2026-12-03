@@ -123,6 +123,26 @@ describe('buildExtensionCompare', () => {
     expect(out.best).toMatchObject({ store: 'Target', price: 279.99, condition: null });
   });
 
+  // 2026-12-02: the WH-1000XM6 was $348 at Best Buy, Adorama and Macy's,
+  // with dearer open-box and bundle listings around it.
+  it('never holds back a price that verified stores agree on', () => {
+    const out = buildExtensionCompare(
+      QUERY,
+      [
+        listing('Best Buy', 348),
+        listing('Adorama', 348),
+        listing("Macy's", 348),
+        listing("Lowe's", 399.99),
+        listing('Walmart', 458),
+        listing('Techable', 379, { name: 'Sony WH-1000XM5 Headphones Open Box', url: 'https://techable.com/p/1' }),
+      ],
+      ORIGIN,
+      NOW
+    );
+    expect(out.best).toMatchObject({ price: 348, condition: null });
+    expect([out.best, ...out.offers].filter((o) => o?.condition === UNUSUALLY_LOW_LABEL)).toEqual([]);
+  });
+
   it('does not hold back a low price when only one other verified store lists the item', () => {
     const out = buildExtensionCompare(QUERY, [listing('Best Buy', 349), listing('Target', 229.99)], ORIGIN, NOW);
     expect(out.best?.store).toBe('Target');
