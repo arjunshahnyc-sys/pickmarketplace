@@ -22,7 +22,7 @@ export default function Privacy() {
       {/* Content */}
       <main id="main-content" className="max-w-4xl mx-auto px-6 py-16">
         <h1 className="text-5xl font-bold mb-8">Privacy Policy</h1>
-        <p className="text-sm text-black/60 mb-12">Last updated: October 23, 2026</p>
+        <p className="text-sm text-black/60 mb-12">Last updated: December 2, 2026</p>
 
         <div className="prose prose-lg max-w-none space-y-8">
           <section>
@@ -82,6 +82,23 @@ export default function Privacy() {
             <h2 className="text-2xl font-semibold mb-4">Price Drop Alerts</h2>
             <p className="text-black/80 leading-relaxed">
               If you ask for a price drop alert on a product page, we store the email address you enter, which product it is for, and the price on the day you asked. We send one email asking you to confirm, and after that only an email when that product&apos;s price falls. We do not use the address for anything else and we do not share it, other than with the email service that delivers the message. Every alert has a link that stops them, and you can ask us to delete the address at any time.
+            </p>
+          </section>
+
+          <section id="extension">
+            <h2 className="text-2xl font-semibold mb-4">Browser Extension</h2>
+            <p className="text-black/80 leading-relaxed mb-4">
+              The Pick browser extension does nothing until you click its icon. It does not run on the pages you visit, and it does not read or collect your browsing history.
+            </p>
+            <ul className="list-disc pl-6 space-y-2 text-black/80">
+              <li><strong>What it reads:</strong> when you click the icon, the extension reads the product name, brand and price shown on the tab you clicked it on. The price stays in your browser and is only used to show the comparison.</li>
+              <li><strong>What it sends us:</strong> the product name it searches for, and nothing else. It does not send the page address, the price, or anything about you. If you type in the extension&apos;s search box, what you type is sent the same way.</li>
+              <li><strong>What we keep:</strong> the search is handled like a search on this website. We add one to a daily count of extension searches and keep nothing that identifies you. Your IP address is used briefly to limit how many searches one visitor can make, and is not stored for that.</li>
+              <li><strong>What it stores:</strong> answers are kept in your browser&apos;s memory for up to 30 minutes so reopening the extension is instant. They are cleared when you close the browser and are never written to disk.</li>
+              <li><strong>Links:</strong> a link in the extension opens Pick or the store in a new tab, like a link on this website.</li>
+            </ul>
+            <p className="text-black/80 leading-relaxed mt-4">
+              We do not sell or share information from the extension, and we do not use it for advertising.
             </p>
           </section>
 
