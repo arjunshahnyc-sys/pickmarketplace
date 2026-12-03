@@ -30,7 +30,7 @@ export function TrustedBy() {
         {extendedRetailerLogos.map((retailer) => (
           <div
             key={retailer.name}
-            className="mx-10 h-8 flex items-center opacity-40 grayscale hover:grayscale-0 hover:opacity-100 transition-all duration-500 cursor-default"
+            className="logo-strip-item mx-10 h-8 flex items-center opacity-40 grayscale hover:grayscale-0 hover:opacity-100 transition-all duration-500 cursor-default"
           >
             <img
               src={retailer.src}
