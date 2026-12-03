@@ -38,6 +38,11 @@ const els = {
   verdictHead: $('verdict-head'),
   verdictSub: $('verdict-sub'),
   verdictLink: $('verdict-link'),
+  verdictImage: $('verdict-image'),
+  lead: $('lead'),
+  leadList: $('lead-list'),
+  more: $('more'),
+  moreSummary: $('more-summary'),
   offers: $('offers'),
   offersTitle: $('offers-title'),
   offersList: $('offers-list'),
@@ -76,7 +81,9 @@ function setStatus(text, isError = false) {
 }
 
 function clearAnswer() {
-  for (const section of [els.verdict, els.offers, els.twins, els.foot]) section.hidden = true;
+  for (const section of [els.verdict, els.lead, els.more, els.offers, els.twins, els.foot]) section.hidden = true;
+  els.more.open = false;
+  els.leadList.replaceChildren();
   els.offersList.replaceChildren();
   els.twinsList.replaceChildren();
 }
@@ -250,6 +257,11 @@ function draw(data, query) {
   els.verdict.classList.toggle('good', v.kind === 'cheaper');
   els.verdictLink.hidden = true;
   els.verdictSub.textContent = '';
+  // The picture of the listing the headline names, when it names one.
+  const topImage = v.top && typeof v.top.image === 'string' && /^https:\/\//i.test(v.top.image) ? v.top.image : null;
+  els.verdictImage.hidden = !topImage || !['cheaper', 'price-only'].includes(v.kind);
+  if (!els.verdictImage.hidden) els.verdictImage.src = topImage;
+  else els.verdictImage.removeAttribute('src');
   if (v.kind === 'cheaper') {
     els.verdictHead.textContent = `${formatUsd(v.saving)} less at ${v.top.store}`;
     els.verdictSub.textContent = `${v.top.store} has it for ${formatUsd(v.top.price)}. This page: ${formatUsd(page.price)}.`;
@@ -279,6 +291,13 @@ function draw(data, query) {
 
   // Listings: every listing except the one the headline already shows.
   const listed = [best, ...offers].filter((offer) => offer && offer !== (els.verdictLink.hidden ? null : v.top));
+  // The popup opens on one answer. When the headline could not name a
+  // store (the exact item was not confirmed), the closest match is that
+  // answer; every other listing waits behind the "Show…" line.
+  if (v.kind === 'closest' && listed.length > 0) {
+    els.leadList.append(offerRow(listed.shift(), ''));
+    els.lead.hidden = false;
+  }
   if (listed.length > 0) {
     els.offersTitle.textContent = data.match === 'closest' ? 'Closest matches' : 'Other stores';
     for (const offer of listed) {
@@ -294,6 +313,19 @@ function draw(data, query) {
       els.twinsList.append(offerRow(twin, shared.join(', ')));
     }
     els.twins.hidden = false;
+  }
+
+  if (listed.length > 0 || twins.length > 0) {
+    const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const parts = [];
+    if (listed.length > 0) {
+      parts.push(
+        data.match === 'closest' ? count(listed.length, 'more match', 'more matches') : count(listed.length, 'more store', 'more stores')
+      );
+    }
+    if (twins.length > 0) parts.push(count(twins.length, 'cheaper lookalike', 'cheaper lookalikes'));
+    els.moreSummary.textContent = `Show ${parts.join(' and ')}`;
+    els.more.hidden = false;
   }
 
   const checked = new Date(data.checkedAt);
@@ -390,5 +422,9 @@ async function start() {
   );
   els.query.focus();
 }
+
+els.verdictImage.addEventListener('error', () => {
+  els.verdictImage.hidden = true;
+});
 
 start();

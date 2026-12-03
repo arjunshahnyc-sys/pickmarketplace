@@ -30,10 +30,22 @@
       <p id="status" class="status" role="status" aria-live="polite"></p>
 
       <section id="verdict" class="verdict" hidden>
-        <p id="verdict-head" class="verdict-head"></p>
-        <p id="verdict-sub" class="verdict-sub"></p>
-        <a id="verdict-link" class="button" target="_blank" rel="noopener" hidden></a>
+        <img id="verdict-image" class="verdict-image" alt="" referrerpolicy="no-referrer" hidden />
+        <div class="verdict-text">
+          <p id="verdict-head" class="verdict-head"></p>
+          <p id="verdict-sub" class="verdict-sub"></p>
+          <a id="verdict-link" class="button" target="_blank" rel="noopener" hidden></a>
+        </div>
       </section>
+
+      <section id="lead" hidden>
+        <h2 class="eyebrow">Closest match</h2>
+        <ul id="lead-list" class="list"></ul>
+      </section>
+
+      <!-- Everything past the one best answer waits behind a click. -->
+      <details id="more" class="more" hidden>
+        <summary id="more-summary"></summary>
 
       <section id="offers" hidden>
         <h2 id="offers-title" class="eyebrow"></h2>
@@ -44,6 +56,7 @@
         <h2 class="eyebrow">Cheaper lookalikes</h2>
         <ul id="twins-list" class="list"></ul>
       </section>
+      </details>
     </main>
 
     <footer id="foot" class="foot" hidden>
