@@ -28,8 +28,8 @@ import { TrustedBy } from '@/components/TrustedBy';
 import { HeroHeadline } from '@/components/HeroHeadline';
 import { HolidayGiftLine, HolidaySnow } from '@/components/HolidayTheme';
 import { HolidayDealsBand, HolidayDealsHero, HolidayDealsPill } from '@/components/HolidayDealsFeature';
-import { PopularComparisons } from '@/components/PopularComparisons';
 import { GlobalMarketplaceSection } from '@/components/GlobalMarketplaceSection';
+import { ExtensionTeaserSection } from '@/components/ExtensionTeaserSection';
 import ComparisonResult, { type ComparisonResultData } from '@/components/ComparisonResult';
 import { enhanceProductsWithGroupInfo } from '@/lib/productGrouping';
 import { sortProducts } from '@/lib/sortResults';
@@ -676,9 +676,8 @@ export default function Home() {
             landed costs do, and never on a deployment that lacks them. */}
         {!hasSearched && landedCostEnabled() && <GlobalMarketplaceSection />}
 
-        {/* Directory of the /compare pages: the homepage's links to them
-            (see the note in PopularComparisons.tsx). */}
-        {!hasSearched && <PopularComparisons />}
+        {/* The Chrome extension, announced ahead of its release. */}
+        {!hasSearched && <ExtensionTeaserSection />}
 
         {/* Results Section */}
         {hasSearched && (
