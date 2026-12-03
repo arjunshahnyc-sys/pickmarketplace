@@ -156,6 +156,17 @@ export interface HomeDeal {
   inRange?: boolean;
 }
 
+/**
+ * "Checked today" only when the check ran on the reader's own calendar day;
+ * otherwise the day it ran ("Checked Dec 2").
+ */
+export function checkedLabel(checkedAt: string | undefined, now: Date): string {
+  const at = checkedAt ? new Date(checkedAt) : null;
+  if (!at || Number.isNaN(at.getTime())) return 'Checked daily';
+  if (at.toDateString() === now.toDateString()) return 'Checked today';
+  return `Checked ${at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+}
+
 export interface HomeDeals {
   /** The one deal the landing page's first fold shows; null when there is none. */
   hero: HomeDeal | null;
@@ -170,4 +181,10 @@ export interface HomeDeals {
    * their own wording, never as deals, and never in the band.
    */
   more?: HomeDeal[];
+  /**
+   * When the prices were read (ISO). The check runs once a day, so a price
+   * can be a day old: on 2026-12-03 the card said "Checked today" over a
+   * $74.99 from the day before that every store had since raised to $99.99.
+   */
+  checkedAt?: string;
 }

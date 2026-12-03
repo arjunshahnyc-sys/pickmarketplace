@@ -107,3 +107,14 @@ describe('confirmsListing', () => {
     expect(confirmsListing(45, 'Stanley Quencher Tumbler', 45, 'Stanley The Quencher H2.0 Tumbler 40 oz')).toBe(true);
   });
 });
+
+describe('checkedLabel', () => {
+  it('says today only when the check ran on the same calendar day', async () => {
+    const { checkedLabel } = await import('../holidayDeal');
+    const now = new Date(2026, 11, 3, 11, 0);
+    expect(checkedLabel(new Date(2026, 11, 3, 0, 5).toISOString(), now)).toBe('Checked today');
+    expect(checkedLabel(new Date(2026, 11, 2, 11, 34).toISOString(), now)).toBe('Checked Dec 2');
+    expect(checkedLabel(undefined, now)).toBe('Checked daily');
+    expect(checkedLabel('nonsense', now)).toBe('Checked daily');
+  });
+});

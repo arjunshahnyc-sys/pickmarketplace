@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import type { HomeDeal, HomeDeals } from '@/lib/holidayDeal';
+import { checkedLabel, type HomeDeal, type HomeDeals } from '@/lib/holidayDeal';
 import { isHolidayDealsWindow } from '@/lib/season';
 
 // Holiday Deals with Pick Marketplace (the price check page), featured on
@@ -128,7 +128,7 @@ export function HolidayDealsBand() {
               Holiday deals with Pick Marketplace
             </h2>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/75">
-              Priced below what they usually sell for. Checked today.
+              Priced below what they usually sell for. {checkedLabel(data?.checkedAt, new Date())}.
             </p>
             <ul className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
               {deals.map((deal) => (
@@ -291,7 +291,7 @@ export function HolidayDealsHero({ fallback }: { fallback: ReactNode }) {
           <span className="h-1.5 w-1.5 rounded-full bg-[#8DEBDD]" aria-hidden="true" />
           {rotation[index]?.inRange ? 'Lowest price today' : 'Holiday deal'}
         </span>
-        <span className="text-xs text-neutral-500">Checked today</span>
+        <span className="text-xs text-neutral-500">{checkedLabel(state.checkedAt, new Date())}</span>
       </div>
 
       <div className="grid">

@@ -41,7 +41,7 @@ export async function GET() {
     return NextResponse.json(EMPTY, { headers: { "Cache-Control": "no-store" } });
   }
   try {
-    const { rows } = await loadPriceCheck("holiday-deals");
+    const { rows, checkedAt } = await loadPriceCheck("holiday-deals");
     const toDeal = (r: (typeof rows)[number]): HomeDeal => ({
         slug: r.entry.slug,
         name: r.entry.name,
@@ -78,6 +78,7 @@ export async function GET() {
       total: all.length,
       deals: all.filter((d) => d !== hero).slice(0, SHOWN),
       more,
+      checkedAt,
     };
     return NextResponse.json(body, {
       headers: { "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" },
