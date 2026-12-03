@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { buildExtensionCompare, searchPageUrl } from '../extensionCompare';
+import { buildExtensionCompare, searchPageUrl, UNUSUALLY_LOW_LABEL } from '../extensionCompare';
 import type { Product } from '../types';
 
 // The route counts a search in the database after it answers; neither the
@@ -69,6 +69,63 @@ describe('buildExtensionCompare', () => {
     expect(ebay?.condition).toBe('Condition not stated');
     // Units known not to be new come after every other listing.
     expect(out.offers[out.offers.length - 1].store).toBe('Target');
+  });
+
+  // 2026-12-02: Google listed Target's Certified Refurbished pair ($189.99)
+  // under a title that did not say so, and the popup announced it as
+  // "$210.00 less at Target". These are that search's prices.
+  it('holds back a verified store price that sits under the refurbished units', () => {
+    const out = buildExtensionCompare(
+      QUERY,
+      [
+        listing('Walmart', 399.99),
+        listing('Best Buy', 349),
+        listing('Target', 189.99),
+        listing("Lowe's", 287.99),
+        listing('JCPenney', 298.99),
+        listing('Techable', 199.99, {
+          name: 'Refurbished Sony WH-1000XM5 Noise Cancelling Over Ear Headphones',
+          url: 'https://techable.com/p/1',
+        }),
+      ],
+      ORIGIN,
+      NOW
+    );
+    expect(out.best).toMatchObject({ store: "Lowe's", price: 287.99, condition: null });
+    const target = out.offers.find((o) => o.store === 'Target');
+    expect(target).toMatchObject({ price: 189.99, condition: UNUSUALLY_LOW_LABEL });
+  });
+
+  it('holds back a price far under every other verified store, with no refurbished unit in sight', () => {
+    const out = buildExtensionCompare(
+      QUERY,
+      [listing('Walmart', 399.99), listing('Best Buy', 349), listing('Target', 189.99), listing("Lowe's", 287.99)],
+      ORIGIN,
+      NOW
+    );
+    expect(out.best?.store).toBe("Lowe's");
+    expect(out.offers.find((o) => o.store === 'Target')?.condition).toBe(UNUSUALLY_LOW_LABEL);
+  });
+
+  it('keeps an ordinary sale price as the best price', () => {
+    // 20% under the next store, and above the refurbished unit.
+    const out = buildExtensionCompare(
+      QUERY,
+      [
+        listing('Walmart', 399.99),
+        listing('Best Buy', 349),
+        listing('Target', 279.99),
+        listing('Techable', 199.99, { name: 'Refurbished Sony WH-1000XM5 Headphones', url: 'https://techable.com/p/1' }),
+      ],
+      ORIGIN,
+      NOW
+    );
+    expect(out.best).toMatchObject({ store: 'Target', price: 279.99, condition: null });
+  });
+
+  it('does not hold back a low price when only one other verified store lists the item', () => {
+    const out = buildExtensionCompare(QUERY, [listing('Best Buy', 349), listing('Target', 229.99)], ORIGIN, NOW);
+    expect(out.best?.store).toBe('Target');
   });
 
   it('drops possible-scam sellers and prices flagged as far below verified stores', () => {

@@ -18,6 +18,16 @@
 //           priced far below what verified stores charge.
 //   twins   cheaper lookalikes (the site's "similar picks").
 //
+// A verified store's listing can still be a refurbished unit under a title
+// that does not say so: on 2026-12-02 Google listed Target's "Certified
+// Refurbished" Sony WH-1000XM5 ($189.99) as "Sony WH-1000XM5 Wireless Noise
+// Cancelling Headphones", and the popup announced "$210.00 less at Target"
+// while Target sold the new pair from $199.99 to $399.99. The feed has no
+// condition field, so the price is the evidence: a would-be best price is
+// held back (holdsBack) when it sits at or under what refurbished and used
+// units of the same item go for, or far under every other verified store.
+// A held listing stays in the list, labeled, and is never the saving.
+//
 // When Pick cannot tell which listings are the searched item (no cluster
 // passes pickAnchor's bar), `match` is 'closest': the popup shows verified
 // stores' listings as closest matches and claims no saving.
@@ -32,6 +42,12 @@ import type { Product } from './types';
 
 export const MAX_EXTENSION_OFFERS = 5;
 export const MAX_EXTENSION_TWINS = 3;
+/** A best price under this share of the next verified store's is held back... */
+export const UNUSUALLY_LOW_SHARE = 0.75;
+/** ...when at least this many other verified stores list the item new. */
+export const UNUSUALLY_LOW_MIN_STORES = 2;
+/** What a held listing is labeled with, in place of a condition. */
+export const UNUSUALLY_LOW_LABEL = 'Unusually low price. Check it is new';
 
 export interface ExtensionOffer {
   store: string;
@@ -117,6 +133,24 @@ function judge(origin: string, product: EnhancedProduct): Judged | null {
 }
 
 const byPrice = (a: Judged, b: Judged) => a.offer.price - b.offer.price;
+const storeKey = (j: Judged) => j.offer.store.toLowerCase().trim();
+
+/** Conditions a seller states in the title for a unit that has been owned or opened. */
+const SECONDHAND = new Set<string | null>([CONDITION_LABELS.refurbished, CONDITION_LABELS.used, CONDITION_LABELS['open-box']]);
+
+/**
+ * Whether the cheapest credible listing is priced like a unit that is not
+ * new. `credible` is the verified stores' new listings, cheapest first;
+ * `sameItem` is every listing of the searched item.
+ */
+function holdsBack(candidate: Judged, credible: Judged[], sameItem: Judged[]): boolean {
+  const price = candidate.offer.price;
+  // At or under a refurbished, used or open-box unit of the same item.
+  if (sameItem.some((j) => SECONDHAND.has(j.offer.condition) && j.offer.price >= price)) return true;
+  // Far under every other verified store.
+  const others = onePerStore(credible.filter((j) => storeKey(j) !== storeKey(candidate)));
+  return others.length >= UNUSUALLY_LOW_MIN_STORES && price < others[0].offer.price * UNUSUALLY_LOW_SHARE;
+}
 
 /** One store appears once: its cheapest listing in the given order. */
 function onePerStore(list: Judged[]): Judged[] {
@@ -154,6 +188,13 @@ export function buildExtensionCompare(
   const sameItem = judged.filter((j) => j.product.inSearchedItem && j.product.matchType !== 'similar');
   if (sameItem.length > 0) {
     const credible = sameItem.filter((j) => j.offer.trust === 'verified' && !j.notNew).sort(byPrice);
+    // Listings priced like a unit that is not new are held back, cheapest
+    // first, until one is not; the held ones keep their place in the list
+    // under a label the popup never treats as a saving.
+    while (credible.length > 0 && holdsBack(credible[0], credible, sameItem)) {
+      const held = credible.shift()!;
+      held.offer = { ...held.offer, condition: UNUSUALLY_LOW_LABEL };
+    }
     const best = credible[0] ?? null;
     // New (or unstated) units cheapest first, then units known not to be
     // new: the same order rule the results page applies inside one item.
