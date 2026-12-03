@@ -590,8 +590,11 @@ export default function Home() {
         {/* On phones, once a search has run, the pitch (headline and
             paragraph) steps aside so the search box and the results are what
             fills the screen; from md up it stays. */}
-        <section className={`max-w-5xl mx-auto px-6 pb-10 ${hasSearched ? 'pt-5 md:pt-16' : 'pt-12 md:pt-16'}`}>
-          <div className={hasSearched ? '' : 'grid gap-10 lg:grid-cols-12 lg:items-center'}>
+        {/* Before a search the hero is the whole first screen (owner,
+            2026-12-02): .hero-fold in globals.css is the window's height
+            less the header, with the pitch centered in it. */}
+        <section className={`max-w-5xl mx-auto px-6 pb-10 ${hasSearched ? 'pt-5 md:pt-16' : 'hero-fold pt-12 md:pt-16'}`}>
+          <div className={hasSearched ? '' : 'grid w-full gap-10 lg:grid-cols-12 lg:items-center'}>
             <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}

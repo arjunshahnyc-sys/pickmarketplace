@@ -17,7 +17,8 @@ import {
 // each other. Presentation only; the page loads the rows (and pays for
 // them), lib/priceCheck.ts decides what each row says.
 //
-// The headline is the owner's ("Find the true cheapest price", 2026-11-12).
+// The headline is the owner's ("Find the true cheapest price", 2026-11-12;
+// softened to "The true cheapest price" on 2026-12-02, also his).
 // The sentence under it carries the exact claim: the lowest price Pick
 // could confirm at a verified store today.
 
@@ -240,7 +241,7 @@ export function PriceCheckView({ event, rows, deals, summary, checkedAt, checked
             >
               {event.title}
             </span>{' '}
-            <span className="block text-[2.75rem] sm:text-6xl md:text-8xl">Find the true cheapest price</span>
+            <span className="block text-[2.75rem] sm:text-6xl md:text-8xl">The true cheapest price</span>
           </HeroHeadline>
 
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-white/75">

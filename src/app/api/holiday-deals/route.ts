@@ -17,6 +17,8 @@ import { isHolidayDealsWindow } from "@/lib/season";
 
 /** How many tiles the band shows. */
 const SHOWN = 4;
+/** The first fold always has at least this many products to turn through. */
+const MIN_ROTATION = 3;
 // The first ask of the day waits on 35 searches.
 export const maxDuration = 120;
 
@@ -40,9 +42,7 @@ export async function GET() {
   }
   try {
     const { rows } = await loadPriceCheck("holiday-deals");
-    const all: HomeDeal[] = realDeals(rows)
-      .filter((r) => r.image)
-      .map((r) => ({
+    const toDeal = (r: (typeof rows)[number]): HomeDeal => ({
         slug: r.entry.slug,
         name: r.entry.name,
         price: r.today!.price,
@@ -53,12 +53,31 @@ export async function GET() {
         image: r.image!,
         href: r.today!.clickUrl ?? r.today!.url,
         sponsored: isAffiliateUrl(r.today!.url),
-      }));
+      });
+    const all: HomeDeal[] = realDeals(rows)
+      .filter((r) => r.image)
+      .map(toDeal);
     const hero = pickHero(all);
+    // Fillers for the first fold on a thin day: confirmed prices inside the
+    // usual range, the ones nearest its bottom first, sellers that are
+    // certain first (see pickHero on Walmart).
+    const missing = Math.max(0, MIN_ROTATION - all.length);
+    const nearBottom = (r: (typeof rows)[number]) =>
+      (r.today!.price - r.googleTypicalRange![0]) / Math.max(1, r.googleTypicalRange![1] - r.googleTypicalRange![0]);
+    const more: HomeDeal[] =
+      missing === 0
+        ? []
+        : rows
+            .filter((r) => r.position === 'within' && r.today && r.googleTypicalRange && r.image)
+            .sort((a, b) => nearBottom(a) - nearBottom(b))
+            .map((r) => ({ ...toDeal(r), inRange: true }))
+            .sort((a, b) => Number(/walmart/i.test(a.store)) - Number(/walmart/i.test(b.store)))
+            .slice(0, missing);
     const body: HomeDeals = {
       hero,
       total: all.length,
       deals: all.filter((d) => d !== hero).slice(0, SHOWN),
+      more,
     };
     return NextResponse.json(body, {
       headers: { "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" },

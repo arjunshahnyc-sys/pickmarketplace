@@ -32,7 +32,7 @@ const MARKET_POINTS: Record<string, GlobePlace> = {
 
 export function GlobalMarketplaceSection() {
   const reveal = useReveal();
-  const { destination } = useDestination();
+  const { destination, setCountry } = useDestination();
   const home = MARKET_POINTS[destination.country] ? destination.country : 'US';
   const globe = useMemo(
     () => ({
@@ -70,17 +70,23 @@ export function GlobalMarketplaceSection() {
         </p>
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs text-white/50">Delivering to</span>
+          {/* The same choice as the header's picker (owner, 2026-12-02:
+              it should be clickable here too). The globe turns its lines
+              to the country picked. */}
           {DESTINATIONS.map((c) => (
-            <span
+            <button
               key={c}
-              className="px-2.5 py-1 rounded-full bg-white/10 text-xs font-medium text-[#7ECEC2]"
+              type="button"
+              onClick={() => setCountry(c)}
+              aria-pressed={c === home}
+              aria-label={`Deliver to ${MARKET_POINTS[c].name}`}
+              className={`tap-grow rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#7ECEC2] ${
+                c === home ? 'bg-[#7ECEC2] text-[#07110F]' : 'bg-white/10 text-[#7ECEC2] hover:bg-white/20'
+              }`}
             >
               {c}
-            </span>
+            </button>
           ))}
-          <span className="text-xs text-white/50">
-            &middot; pick yours in the header
-          </span>
         </div>
         </div>
         <div className="mt-8 flex shrink-0 justify-center md:mt-0">

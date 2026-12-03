@@ -143,10 +143,10 @@ export function HolidayDealsBand() {
               id="holiday-deals-band"
               className="mt-4 max-w-4xl text-[2.5rem] font-black uppercase leading-[0.95] tracking-tight sm:text-6xl md:text-7xl"
             >
-              Find the true cheapest price
+              The true cheapest price
             </h2>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/75">
-              Is the deal real? See today&apos;s price next to what it usually sells for.
+              Find it below: today&apos;s price next to what it usually sells for.
             </p>
           </>
         )}
@@ -226,10 +226,16 @@ function HeroDeal({ deal, shown }: { deal: HomeDeal; shown: boolean }) {
 
       <div className="mt-auto pt-4">
         <div className="border-t border-black/10 pt-3">
-          <p className="text-sm text-neutral-700">
-            <span className="text-2xl font-bold tabular-nums text-[#14524B]">{money(below)} below</span>{' '}
-            what it usually sells for
-          </p>
+          {deal.inRange ? (
+            <p className="text-sm text-neutral-700">
+              <span className="text-2xl font-bold text-[#14524B]">Lowest price</span> Pick confirmed today
+            </p>
+          ) : (
+            <p className="text-sm text-neutral-700">
+              <span className="text-2xl font-bold tabular-nums text-[#14524B]">{money(below)} below</span>{' '}
+              what it usually sells for
+            </p>
+          )}
           <p className="mt-1 text-xs text-neutral-500">
             Usually {money(deal.usualLow)} to {money(deal.usualHigh)}, per Google.
             {deal.crossedOut !== null && ` The store crossed out ${money(deal.crossedOut)}.`}
@@ -250,14 +256,16 @@ export function HolidayDealsHero({ fallback }: { fallback: ReactNode }) {
     let live = true;
     const giveUp = new Promise<null>((resolve) => setTimeout(() => resolve(null), HERO_WAIT_MS));
     Promise.race([loadHomeDeals(), giveUp]).then((d) => {
-      if (live) setState(d && d.hero ? d : 'none');
+      if (live) setState(d && (d.hero || (d.more?.length ?? 0) > 0) ? d : 'none');
     });
     return () => {
       live = false;
     };
   }, []);
 
-  const count = state && state !== 'none' ? 1 + state.deals.length : 0;
+  const rotation: HomeDeal[] =
+    state && state !== 'none' ? [...(state.hero ? [state.hero] : []), ...state.deals, ...(state.more ?? [])] : [];
+  const count = rotation.length;
   useEffect(() => {
     if (count < 2 || held) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -269,7 +277,6 @@ export function HolidayDealsHero({ fallback }: { fallback: ReactNode }) {
 
   if (state === null) return <div className="holiday-deals-waits">{fallback}</div>;
   if (state === 'none') return <>{fallback}</>;
-  const rotation = [state.hero!, ...state.deals];
   return (
     <div
       className="rounded-2xl border border-black/10 bg-white/80 p-4 shadow-[0_2px_12px_rgba(0,0,0,0.06)] backdrop-blur-sm md:p-5"
@@ -282,7 +289,7 @@ export function HolidayDealsHero({ fallback }: { fallback: ReactNode }) {
       <div className="mb-4 flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#07110F] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white">
           <span className="h-1.5 w-1.5 rounded-full bg-[#8DEBDD]" aria-hidden="true" />
-          Holiday deal
+          {rotation[index]?.inRange ? 'Lowest price today' : 'Holiday deal'}
         </span>
         <span className="text-xs text-neutral-500">Checked today</span>
       </div>

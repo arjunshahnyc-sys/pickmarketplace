@@ -523,6 +523,15 @@ html[data-sale="holiday-deals"] .holiday-deals-only {
 html[data-sale="holiday-deals"] .holiday-gift-line {
   display: none;
 }
+/* The landing page's hero fills the first screen: the window's height less
+   the header (72px and its border, Header.tsx). */
+.hero-fold {
+  min-height: calc(100vh - 73px);
+  min-height: calc(100svh - 73px);
+  display: flex;
+  align-items: center;
+}
+
 /* The first fold's example card while the day's deals are being fetched
    (HolidayDealsHero): in place, not seen. */
 html[data-sale="holiday-deals"] .holiday-deals-waits {

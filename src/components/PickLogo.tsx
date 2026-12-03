@@ -1,40 +1,38 @@
+import { useId } from 'react';
+
 interface PickLogoProps {
   size?: number;
   className?: string;
 }
 
-export function PickLogo({ size = 24, className = "" }: PickLogoProps) {
+// The Pick mark: a white shopping bag on a teal tile (the owner's logo,
+// 2026-12-02; the same drawing as the site icon in app/icon.tsx). One
+// component everywhere, so the header, the Quick Pick example and the
+// loader can never drift apart again.
+export function PickLogo({ size = 24, className = '' }: PickLogoProps) {
+  const id = useId();
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 128 128"
+      viewBox="0 0 48 48"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
+      aria-hidden="true"
     >
-      <path
-        d="M32 44L38 108C38 110.209 39.791 112 42 112H86C88.209 112 90 110.209 90 108L96 44H32Z"
-        fill="white"
-        stroke="#2A9D8F"
-        strokeWidth="4"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M48 44V36C48 28.268 54.268 22 62 22H66C73.732 22 80 28.268 80 36V44"
-        fill="none"
-        stroke="#2A9D8F"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      <line x1="32" y1="44" x2="96" y2="44" stroke="#2A9D8F" strokeWidth="4"/>
-      <path
-        d="M56 68a8 8 0 0 0 16 0"
-        stroke="#2A9D8F"
-        strokeWidth="4"
-        strokeLinecap="round"
-        fill="none"
-      />
+      <defs>
+        <radialGradient id={id} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(12 9) scale(52)">
+          <stop offset="0" stopColor="#3BB5A5" />
+          <stop offset="1" stopColor="#1F7A6F" />
+        </radialGradient>
+      </defs>
+      <rect width="48" height="48" rx="11" fill={`url(#${id})`} />
+      <g transform="translate(12 12)" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+        <line x1="3" y1="6" x2="21" y2="6" />
+        <path d="M16 10a4 4 0 0 1-8 0" />
+      </g>
     </svg>
   );
 }

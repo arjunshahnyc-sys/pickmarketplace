@@ -149,6 +149,11 @@ export interface HomeDeal {
   href: string;
   /** Whether that link earns a commission, for rel="sponsored". */
   sponsored: boolean;
+  /**
+   * True for a filler in the first fold's rotation: today's lowest confirmed
+   * price, but inside the usual range, so it is not called a deal.
+   */
+  inRange?: boolean;
 }
 
 export interface HomeDeals {
@@ -158,4 +163,11 @@ export interface HomeDeals {
   deals: HomeDeal[];
   /** How many products are below their usual range in all. */
   total: number;
+  /**
+   * Products at their lowest confirmed price today that are NOT below their
+   * usual range, so the first fold always has a few products to turn
+   * through on a day with one or two deals (owner, 2026-12-02). Shown with
+   * their own wording, never as deals, and never in the band.
+   */
+  more?: HomeDeal[];
 }

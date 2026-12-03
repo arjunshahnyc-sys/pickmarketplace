@@ -2,8 +2,9 @@
 
 // The globe in the "One World, One Marketplace" section. Real coastlines
 // drawn on a canvas as a turning sphere, with a line drawn from each store
-// market to the shopper's country. Drag to turn it any way: sideways spins it,
-// up and down tips it as far as either pole. The map data and
+// market to the shopper's country. Drag to turn it any way, all the way
+// round in every direction, like a ball under your hand (owner, 2026-12-02:
+// it must not stop at the poles). The map data and
 // drawing code (d3-geo, about 90KB together) load only once the globe
 // scrolls into view, and it only animates while it is on screen. Under
 // reduced motion it draws once, facing the shopper, and stays still.
@@ -24,6 +25,36 @@ interface ShippingGlobeProps {
 }
 
 const TEAL = '#2A9D8F';
+
+// The globe's position is kept as a quaternion, not as two angles: with
+// angles a drag stops making sense past a pole. A drag turns the ball about
+// the screen's own axes (delta * q); the idle spin turns it about the
+// earth's axis (q * spin). Angles are d3's [lambda, phi, gamma] in degrees.
+type Quat = [number, number, number, number];
+const RAD = Math.PI / 180;
+function quatFrom([l, p, g]: [number, number, number]): Quat {
+  l *= RAD / 2;
+  p *= RAD / 2;
+  g *= RAD / 2;
+  const sl = Math.sin(l), cl = Math.cos(l), sp = Math.sin(p), cp = Math.cos(p), sg = Math.sin(g), cg = Math.cos(g);
+  return [cl * cp * cg + sl * sp * sg, sl * cp * cg - cl * sp * sg, cl * sp * cg + sl * cp * sg, cl * cp * sg - sl * sp * cg];
+}
+function quatAngles([a, b, c, d]: Quat): [number, number, number] {
+  return [
+    Math.atan2(2 * (a * b + c * d), 1 - 2 * (b * b + c * c)) / RAD,
+    Math.asin(Math.max(-1, Math.min(1, 2 * (a * c - d * b)))) / RAD,
+    Math.atan2(2 * (a * d + b * c), 1 - 2 * (c * c + d * d)) / RAD,
+  ];
+}
+function quatMul([a1, b1, c1, d1]: Quat, [a2, b2, c2, d2]: Quat): Quat {
+  return [
+    a1 * a2 - b1 * b2 - c1 * c2 - d1 * d2,
+    a1 * b2 + b1 * a2 + c1 * d2 - d1 * c2,
+    a1 * c2 - b1 * d2 + c1 * a2 + d1 * b2,
+    a1 * d2 + b1 * c2 - c1 * b2 + d1 * a2,
+  ];
+}
+const SPIN = quatFrom([0.08, 0, 0]);
 const DEEP = '#14524B';
 const RED = '#D64545';
 
@@ -69,8 +100,7 @@ export default function ShippingGlobe({ destination, origins, size = 340 }: Ship
       const path = d3.geoPath(projection, ctx);
 
       // Start facing a point between the stores and the shopper.
-      let lambda = -destination.at[0] - 35;
-      let phi = -22;
+      let q = quatFrom([-destination.at[0] - 35, -22, 0]);
       let dragging = false;
       let lastX = 0;
       let lastY = 0;
@@ -79,7 +109,7 @@ export default function ShippingGlobe({ destination, origins, size = 340 }: Ship
       const routes = origins.map((o) => ({ from: o, along: d3.geoInterpolate(o.at, destination.at) }));
 
       const draw = (now: number) => {
-        projection.rotate([lambda, phi]);
+        projection.rotate(quatAngles(q));
         ctx.clearRect(0, 0, size, size);
 
         // Ocean
@@ -149,7 +179,7 @@ export default function ShippingGlobe({ destination, origins, size = 340 }: Ship
           running = false;
           return;
         }
-        if (!dragging) lambda += 0.08;
+        if (!dragging) q = quatMul(q, SPIN);
         draw(now);
         frame = requestAnimationFrame(tick);
       };
@@ -172,10 +202,7 @@ export default function ShippingGlobe({ destination, origins, size = 340 }: Ship
       };
       const move = (e: PointerEvent) => {
         if (!dragging) return;
-        lambda += (e.clientX - lastX) * 0.4;
-        // Dragging down pulls the north toward you. Stops at the poles so
-        // the globe never ends up upside down.
-        phi = Math.max(-90, Math.min(90, phi - (e.clientY - lastY) * 0.4));
+        q = quatMul(quatFrom([(e.clientX - lastX) * 0.4, -(e.clientY - lastY) * 0.4, 0]), q);
         lastX = e.clientX;
         lastY = e.clientY;
         if (reduceMotion) draw(performance.now());
