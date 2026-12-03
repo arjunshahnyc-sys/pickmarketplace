@@ -347,6 +347,9 @@ async function main() {
             offers: rows('offers-list'),
             twins: shown('twins') ? rows('twins-list') : [],
             foot: shown('foot') ? { note: text('foot-note'), href: document.getElementById('foot-link').href } : null,
+            more: shown('more') ? { text: text('more-summary'), open: document.getElementById('more').open } : null,
+            lead: shown('lead') ? rows('lead-list') : [],
+            image: shown('verdict-image') ? document.getElementById('verdict-image').getAttribute('src') : null,
             injected: document.querySelectorAll('img[src="x"], script:not([src]), b').length,
             title: document.title,
           };
@@ -378,6 +381,11 @@ async function main() {
       check('labels the marketplace listing', view.offers.some((o) => o.store === 'eBay' && /Marketplace/.test(o.tags) && /Condition not stated/.test(o.tags)), JSON.stringify(view.offers));
       check('every listing links out over http(s)', view.offers.every((o) => /^https?:\/\//.test(o.href ?? '')), JSON.stringify(view.offers));
       check('shows a cheaper lookalike', view.twins.some((t) => /Soundcore/.test(t.title) && t.price === '$79.00'), JSON.stringify(view.twins));
+      same('folds the other listings behind one line', view.more?.text, 'Show 4 more stores and 1 cheaper lookalike');
+      same('opens with that line closed', view.more?.open, false);
+      await popup.click('#more-summary');
+      check('one click shows the other stores', await popup.isVisible('#offers-list li'));
+      check('and the lookalikes', await popup.isVisible('#twins-list li'));
       has('says prices are before shipping and tax', view.foot?.note ?? '', 'before shipping and tax');
       has('links to the full results on Pick', view.foot?.href ?? '', `${ORIGIN}/?q=Sony`);
       same('draws store text as text, never as markup', view.injected, 0);
@@ -407,6 +415,7 @@ async function main() {
       same('says it is a good price', view.head, 'This is a good price');
       has('names the next trusted store', view.sub, 'Target at $189.99');
       same('offers no button to a dearer store', view.button, null);
+      same('shows no picture of a dearer listing', view.image, null);
       same('no errors in the popup', errors.join(' | '), '');
       await popup.close();
       await store.close();
@@ -431,6 +440,7 @@ async function main() {
       same('reads a numeric published price', view.pagePrice, '$19.50 on gadgets.example.com');
       same('asks once', asked.length, 1);
       same('says no prices were found', view.head, 'No prices found');
+      same('shows no fold line over nothing', view.more, null);
       same('lists nothing', view.offers.length, 0);
       await popup.close();
       await store.close();
