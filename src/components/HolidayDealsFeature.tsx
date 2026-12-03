@@ -155,7 +155,7 @@ export function HolidayDealsBand() {
           prefetch={false}
           className="group mt-8 inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-6 py-3 text-base font-semibold text-[#07110F] transition hover:bg-[#8DEBDD]"
         >
-          {data && data.total > deals.length ? `See all ${data.total} deals` : 'Check the prices'}
+          See all deals
           <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
       </div>
@@ -300,19 +300,17 @@ export function HolidayDealsHero({ fallback }: { fallback: ReactNode }) {
         ))}
       </div>
 
-      {(state.total > 1 || rotation.length > 1) && (
+      {(
         <div className="mt-3 flex min-h-6 items-center justify-between gap-3">
-          {state.total > 1 ? (
+          {(
             <Link
               href={HREF}
               prefetch={false}
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1F7A6F] hover:text-[#14524B]"
             >
-              See all {state.total} deals
+              See all deals
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-          ) : (
-            <span />
           )}
           {rotation.length > 1 && (
             <div className="-mr-2 flex items-center">
