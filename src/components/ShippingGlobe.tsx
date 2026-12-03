@@ -2,7 +2,8 @@
 
 // The globe in the "One World, One Marketplace" section. Real coastlines
 // drawn on a canvas as a turning sphere, with a line drawn from each store
-// market to the shopper's country. Drag to turn it. The map data and
+// market to the shopper's country. Drag to turn it any way: sideways spins it,
+// up and down tips it as far as either pole. The map data and
 // drawing code (d3-geo, about 90KB together) load only once the globe
 // scrolls into view, and it only animates while it is on screen. Under
 // reduced motion it draws once, facing the shopper, and stays still.
@@ -69,9 +70,10 @@ export default function ShippingGlobe({ destination, origins, size = 340 }: Ship
 
       // Start facing a point between the stores and the shopper.
       let lambda = -destination.at[0] - 35;
-      const phi = -22;
+      let phi = -22;
       let dragging = false;
       let lastX = 0;
+      let lastY = 0;
       const startedAt = performance.now();
 
       const routes = origins.map((o) => ({ from: o, along: d3.geoInterpolate(o.at, destination.at) }));
@@ -164,16 +166,23 @@ export default function ShippingGlobe({ destination, origins, size = 340 }: Ship
       const down = (e: PointerEvent) => {
         dragging = true;
         lastX = e.clientX;
+        lastY = e.clientY;
+        canvas.style.cursor = 'grabbing';
         canvas.setPointerCapture(e.pointerId);
       };
       const move = (e: PointerEvent) => {
         if (!dragging) return;
         lambda += (e.clientX - lastX) * 0.4;
+        // Dragging down pulls the north toward you. Stops at the poles so
+        // the globe never ends up upside down.
+        phi = Math.max(-90, Math.min(90, phi - (e.clientY - lastY) * 0.4));
         lastX = e.clientX;
+        lastY = e.clientY;
         if (reduceMotion) draw(performance.now());
       };
       const up = () => {
         dragging = false;
+        canvas.style.cursor = 'grab';
       };
       canvas.addEventListener('pointerdown', down);
       canvas.addEventListener('pointermove', move);
@@ -215,7 +224,7 @@ export default function ShippingGlobe({ destination, origins, size = 340 }: Ship
       ref={canvasRef}
       role="img"
       aria-label={`Globe showing items shipping to ${destination.name} from ${origins.map((o) => o.name).join(', ')}`}
-      style={{ width: size, height: size, touchAction: 'pan-y', cursor: 'grab' }}
+      style={{ width: size, height: size, touchAction: 'none', cursor: 'grab' }}
       className="max-w-full"
     />
   );
