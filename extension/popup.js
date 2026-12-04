@@ -275,7 +275,11 @@ function drawCompare(pagePrice, top) {
 /** One other store at a time under the fold's label, until the fold is opened. */
 function startTicker(offers) {
   stopTicker();
-  const shown = offers.filter((offer) => typeof offer.store === 'string');
+  // Stores Pick can vouch for, at prices it confirmed, when there are any:
+  // the line carries no room for a caution label.
+  const named = offers.filter((offer) => typeof offer.store === 'string');
+  const clean = named.filter((offer) => offer.trust === 'verified' && !offer.condition);
+  const shown = clean.length > 0 ? clean : named;
   if (shown.length === 0) return;
   let index = 0;
   const show = () => {
