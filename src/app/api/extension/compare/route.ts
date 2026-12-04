@@ -1,6 +1,7 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { bumpStat } from "@/lib/dailyStats";
-import { buildExtensionCompare, searchPageUrl } from "@/lib/extensionCompare";
+import { fetchOfferListJson } from "@/lib/exactOffers";
+import { buildConfirmedExtensionCompare, searchPageUrl, type ExtensionCompare } from "@/lib/extensionCompare";
 import { SITE_ORIGIN } from "@/lib/priceWatch";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 import { refreshSearchBudget } from "@/lib/searchBudget";
@@ -16,11 +17,23 @@ import { performLiveSearch } from "@/lib/searchService";
 // search rate limit (the same bucket as /api/search-live, so the two cannot
 // be stacked) and the daily spending guard.
 //
+// The best price is then confirmed against Google's list of stores for
+// that product (lib/extensionCompare.ts): up to 2 lookups, 2 credits each,
+// under the same spending guard. The confirmed answer is kept for as long
+// as the search it came from is (same query, same checkedAt), so reopening
+// the popup on one product pays for neither again.
+//
 // No CORS headers on purpose. The extension's popup may call this origin
 // because its manifest names it; an ordinary web page may not.
 //
 // Errors carry a `code` the popup maps to its own words, and always the
 // link to the results page so the popup has somewhere to send the shopper.
+
+// On globalThis because Next bundles each route with its own copy of a
+// module-level Map (the same reason as searchService's cache).
+const confirmed = ((globalThis as unknown as { __pickExtensionAnswers?: Map<string, Promise<ExtensionCompare>> }).__pickExtensionAnswers ??=
+  new Map());
+const MAX_KEPT_ANSWERS = 300;
 
 type ErrorCode = "bad-query" | "rate-limited" | "paused" | "unavailable";
 
@@ -58,7 +71,16 @@ export async function GET(req: NextRequest) {
     if (data.allSourcesFailed && data.results.length === 0) return fail(req, q, "unavailable", 503);
 
     after(() => bumpStat("extension_search"));
-    return reply(buildExtensionCompare(q, data.results, origin(req), data.checkedAt));
+    const site = origin(req);
+    const key = `${q.toLowerCase()}|${data.checkedAt}|${site}`;
+    let answer = confirmed.get(key);
+    if (!answer) {
+      if (confirmed.size >= MAX_KEPT_ANSWERS) confirmed.clear();
+      answer = buildConfirmedExtensionCompare(q, data.results, site, data.checkedAt, fetchOfferListJson);
+      confirmed.set(key, answer);
+      answer.catch(() => confirmed.delete(key));
+    }
+    return reply(await answer);
   } catch (error) {
     console.error("Extension compare error:", error instanceof Error ? error.message : error);
     return fail(req, q, "unavailable", 500);

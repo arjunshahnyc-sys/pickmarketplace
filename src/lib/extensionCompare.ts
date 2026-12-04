@@ -35,10 +35,39 @@
 // passes pickAnchor's bar), `match` is 'closest': the popup shows verified
 // stores' listings as closest matches and claims no saving.
 //
+// Two more checks stand between a search row and the word "best". Both
+// come from 2026-12-03, when six of the best prices this module announced
+// were checked on the stores' own pages and were wrong:
+//
+//   1. The title has to be the item alone (notTheItemAlone). "Sony WH
+//      1000XM5 ... 2 Year Repair and Replace Protection Plan" and "Sony
+//      WF-1000XM5 ... Earbuds Bundle" were announced as the headphones'
+//      price, and a Keurig K-Mini Mate as the K-Mini's.
+//   2. The best price comes from Google's own list of stores for the
+//      product, not from the search row (buildConfirmedExtensionCompare).
+//      A search row's price is not reliable on its own: "Target $97.99"
+//      for the Sony WF-1000XM5 was Target's refurbished listing, "Walmart
+//      $76" for the JBL Flip 6 was another seller's colour option while
+//      Walmart sold it for $89.95, and Best Buy's rows for the AirPods
+//      Max, the Galaxy Buds3 Pro and the WH-1000XM5 were in none of the
+//      lists. A list names each store's own page and price and says when
+//      a unit is refurbished, so the best price is the cheapest verified
+//      store in the lists, linked to that page. A search row from a store
+//      no list names stays in the answer, labeled, and is never best; when
+//      such a row is cheaper than every listed price, nothing is called
+//      best, because Pick does not know which is true. On the twelve
+//      products checked that day this named a best price for six (all six
+//      what the store charged) and none for the other six.
+//
 // Prices are item prices in US dollars, before shipping and tax; the popup
-// says so. Pure: the route does the paid search.
+// says so. Pure apart from the lookup the caller passes in: the route does
+// the paid search and supplies the paid lookup.
 
+import { multipackPhrase, promotionalPhrase } from '../../eval/lib/rules';
 import { CONDITION_LABELS, isNotNew, listingCondition } from './condition';
+import { extraItemPhrase, notNewOffers, parseOfferList, type OfferList } from './exactItem';
+import { confirmsListing } from './holidayDeal';
+import { stripTrackingParams } from './outbound';
 import { enhanceProductsWithGroupInfo, type EnhancedProduct } from './productGrouping';
 import { getRetailerTrust, type TrustLevel } from './retailerTrust';
 import type { Product } from './types';
@@ -53,6 +82,12 @@ export const UNUSUALLY_LOW_MIN_STORES = 2;
 export const CONFIRMING_PRICE_SHARE = 1.1;
 /** What a held listing is labeled with, in place of a condition. */
 export const UNUSUALLY_LOW_LABEL = 'Unusually low price. Check it is new';
+/** What a row is labeled with when Google's list of stores does not show that store at that price. */
+export const UNCONFIRMED_LABEL = 'Price not confirmed. Check the store';
+/** Paid lookups (2 credits each) one answer may spend confirming its best price. */
+export const MAX_EXTENSION_LOOKUPS = 2;
+/** An unchecked search row this far under the cheapest listed price leaves the best price unknown. */
+const UNCHECKED_TOLERANCE = 0.01;
 
 export interface ExtensionOffer {
   store: string;
@@ -137,6 +172,121 @@ function judge(origin: string, product: EnhancedProduct): Judged | null {
   };
 }
 
+// ─── Is the title the searched item, alone? ───────────────────────────────
+
+// Words that make a model name a different model: the Keurig K-Mini Mate
+// and K-Mini Go are not the K-Mini, the Galaxy Buds3 FE is not the Buds3
+// Pro, the Ninja Air Fryer Pro XL is not the Air Fryer Pro.
+const SIBLING_WORDS = new Set([
+  'pro', 'plus', 'max', 'mini', 'ultra', 'lite', 'fe', 'se', 'xl', 'mate', 'go',
+  'elite', 'slim', 'deluxe', 'signature', 'extra', 'absolute', 'premier',
+]);
+// A lone digit after the model name is a generation ("AirPods Max 2"),
+// unless what follows makes it a measure ("2 Year", "5 Qt", "4 in 1").
+const MEASURE_WORDS = new Set([
+  'year', 'years', 'yr', 'month', 'months', 'pack', 'pk', 'count', 'ct', 'pc', 'pcs', 'piece', 'pieces',
+  'qt', 'quart', 'oz', 'ounce', 'cup', 'cups', 'inch', 'in', 'ft', 'mm', 'cm', 'gb', 'tb', 'l', 'ml',
+  'lb', 'lbs', 'w', 'watt', 'hour', 'hours', 'hr', 'speed', 'speeds', 'port', 'ports', 'x',
+]);
+
+const words = (text: string): string[] =>
+  text
+    .toLowerCase()
+    // "Studio Buds+" is the Plus; a spaced " + " joins two things and is the bundle rule's.
+    .replace(/([a-z0-9])\+(?=\s|$)/g, '$1 plus')
+    // A "+" with nothing after it joins nothing: "beats studio buds +".
+    .replace(/\s\+\s*$/, ' plus')
+    .match(/[a-z0-9]+/g) ?? [];
+
+/**
+ * The words that make a title another model of the searched product, or
+ * null. Two ways: the title adds a model word (or a generation digit)
+ * right after a word of the query, or it lacks a model word the query has.
+ */
+export function siblingModelPhrase(query: string, title: string): string | null {
+  const asked = words(query);
+  const askedSet = new Set(asked);
+  const named = words(title);
+  const namedSet = new Set(named);
+  for (const word of asked) {
+    // "Buds3Pro" written as one word still names the Pro.
+    if (SIBLING_WORDS.has(word) && !namedSet.has(word) && !named.some((t) => t.length > word.length && t.endsWith(word))) {
+      return `no "${word}"`;
+    }
+  }
+  for (let i = 0; i + 1 < named.length; i++) {
+    if (!askedSet.has(named[i])) continue;
+    const next = named[i + 1];
+    if (askedSet.has(next)) continue;
+    if (SIBLING_WORDS.has(next)) return `${named[i]} ${next}`;
+    const generation = /^[2-9]$/.test(next) && /^[a-z]+$/.test(named[i]) && !askedSet.has(named[i] + next);
+    if (generation && !MEASURE_WORDS.has(named[i + 2] ?? '')) return `${named[i]} ${next}`;
+  }
+  return null;
+}
+
+// Add-ons a title can join on that exactItem's list does not name, seen on
+// 2026-12-03: "... Headphones with AirTag 2nd Gen", "Package - Apple -
+// 11-inch iPad ... and Pencil".
+const EXTRA_THING = /\bpackage\s+-\s|(?:\bwith\b|\+|&|\band\b)\s+(?:[\w.'-]+\s+){0,4}(?:air\s?tags?|trackers?|pencil|case kit|ear\s?pads|cleaning kit)\b/i;
+
+/**
+ * Why a title is not one unit of the searched item by itself, or null when
+ * nothing says so: a pack or bundle, an add-on, a custom run, or another
+ * model. A phrase the shopper's own search uses is theirs to ask for (a
+ * search for a bundle may be answered with one).
+ */
+export function notTheItemAlone(query: string, title: string): string | null {
+  const extra = (text: string) => extraItemPhrase(text) ?? EXTRA_THING.exec(text)?.[0] ?? null;
+  for (const find of [multipackPhrase, extra, promotionalPhrase]) {
+    const phrase = find(title);
+    if (phrase && !find(query)) return phrase.trim();
+  }
+  return siblingModelPhrase(query, title);
+}
+
+/**
+ * Whether a lookup's product is the searched one. A lookup answers with
+ * another product about one time in three (holidayDeal.ts), and a title
+ * with no model number ("JBL Flip 6") gives confirmsListing nothing to
+ * catch that with. So most of the search's words have to be in Google's
+ * title for the product, and it must not be a bundle or another model.
+ */
+function aboutTheSearch(query: string, listTitle: string): boolean {
+  const asked = words(query);
+  if (asked.length === 0) return false;
+  const titleWords = words(listTitle);
+  const named = titleWords.join('');
+  // Model numbers on both sides have to agree: "WH-CH520" is not "WH-1000XM5".
+  const model = (w: string) => /\d/.test(w) && w.length >= 3;
+  const askedModels = asked.filter(model);
+  if (askedModels.length > 0 && titleWords.some(model) && !askedModels.some((w) => named.includes(w))) return false;
+  const found = asked.filter((w) => named.includes(w)).length;
+  return found / asked.length >= 0.6 && siblingModelPhrase(query, listTitle) === null;
+}
+
+/** The same search row across two passes over one result set. */
+const rowKey = (p: Product) => `${p.retailer}|${p.name}|${p.price}`;
+
+/**
+ * Whether Google's list of stores for a row's product backs the row: the
+ * row's own store is in the list, new, as the item alone, at the row's
+ * price. Best Buy's marketplace sellers are already renamed by
+ * parseOfferList, so they never count as Best Buy.
+ */
+export function listConfirms(query: string, row: Product, list: OfferList | null): boolean {
+  if (!list || !aboutTheSearch(query, list.title)) return false;
+  const store = row.retailer.trim().toLowerCase();
+  const notNew = notNewOffers(list);
+  return list.offers.some(
+    (o) =>
+      o.store.trim().toLowerCase() === store &&
+      !notNew.some((n) => n.store === o.store && n.price === o.price) &&
+      notTheItemAlone(query, o.title) === null &&
+      confirmsListing(row.price, row.name, o.price, list.title)
+  );
+}
+
 const byPrice = (a: Judged, b: Judged) => a.offer.price - b.offer.price;
 const storeKey = (j: Judged) => j.offer.store.toLowerCase().trim();
 
@@ -171,12 +321,106 @@ function onePerStore(list: Judged[]): Judged[] {
   });
 }
 
+/** The answer on search titles alone, with no paid confirmation. */
 export function buildExtensionCompare(
   query: string,
   results: Product[],
   origin: string,
   checkedAt: string
 ): ExtensionCompare {
+  return choose(query, results, origin, checkedAt, null).compare;
+}
+
+/** Fetches the raw offer list for a search row's product id; null when there is none or it could not be asked. */
+export type ExtensionOfferListFetcher = (productId: string) => Promise<unknown | null>;
+
+const OUT_OF_STOCK = /\bout of stock\b/i;
+
+// A store as a list or a search row names it. "Walmart - OneCall" and "Best
+// Buy - Marketplace seller" are sellers on the store's site and say nothing
+// about the store's own price: Best Buy sold the Galaxy Buds3 Pro for
+// $149.99 while the list showed only a marketplace seller's $132.95.
+const platformKey = (store: string) => store.trim().toLowerCase();
+
+/** What Google's lists of stores say about the searched item. */
+export interface Listed {
+  /** One row per store's own page for the product: in stock, new, the item alone. */
+  rows: Product[];
+  /** Every store site the lists name, whether or not its offer made a row. */
+  stores: Set<string>;
+}
+
+/** Adds what one list says to `into`. A list about another product adds nothing. */
+export function addListed(into: Listed, query: string, source: Product, list: OfferList | null): void {
+  if (!list || !aboutTheSearch(query, list.title)) return;
+  const notNew = notNewOffers(list);
+  for (const o of list.offers) {
+    into.stores.add(platformKey(o.store));
+    if (o.details.some((d) => OUT_OF_STOCK.test(d))) continue;
+    if (notNew.some((n) => n.store === o.store && n.price === o.price)) continue;
+    if (notTheItemAlone(query, o.title) !== null) continue;
+    const row: Product = {
+      ...source,
+      retailer: o.store,
+      name: o.title,
+      price: o.price,
+      // The store's own page, not Pick's page for the search row.
+      url: stripTrackingParams(o.link),
+      itemUrl: undefined,
+      clickUrl: undefined,
+    };
+    if (!into.rows.some((r) => rowKey(r) === rowKey(row))) into.rows.push(row);
+  }
+}
+
+/**
+ * The answer the popup gets. A search row's price is not trusted to be the
+ * best price: on 2026-12-03 the cheapest verified row was wrong for six of
+ * twelve products (another color's price, a marketplace seller's, a
+ * refurbished unit's, one no store charged). The best price comes from
+ * Google's list of stores for the product, which names each store's own
+ * page and price. The lists of the cheapest rows are asked for, at most
+ * `maxLookups` paid lookups, stopping early when the cheapest row is backed.
+ *
+ * A list covers one color of the product and a handful of stores. So a
+ * search row from a store no list names keeps its place under a label, and
+ * when such a row is cheaper than every listed price nothing is called the
+ * best price: Pick does not know which is true. A row from a store a list
+ * does name is dropped for the list's price. With no usable list, nothing
+ * is called best.
+ */
+export async function buildConfirmedExtensionCompare(
+  query: string,
+  results: Product[],
+  origin: string,
+  checkedAt: string,
+  fetcher: ExtensionOfferListFetcher,
+  maxLookups = MAX_EXTENSION_LOOKUPS
+): Promise<ExtensionCompare> {
+  const asked = new Set<string>();
+  const listed: Listed = { rows: [], stores: new Set() };
+  const first = choose(query, results, origin, checkedAt, null);
+  for (const row of first.candidates) {
+    if (asked.size >= maxLookups) break;
+    const id = row.googleProductId;
+    if (!id || asked.has(id)) continue;
+    asked.add(id);
+    const list = parseOfferList(await fetcher(id));
+    addListed(listed, query, row, list);
+    // The cheapest row is what its store charges: nothing cheaper to look for.
+    if (row === first.candidates[0] && listConfirms(query, row, list)) break;
+  }
+  return choose(query, results, origin, checkedAt, listed).compare;
+}
+
+function choose(
+  query: string,
+  results: Product[],
+  origin: string,
+  checkedAt: string,
+  /** What Google's lists of stores say; null to answer on search rows alone. */
+  listed: Listed | null
+): { compare: ExtensionCompare; candidates: Product[] } {
   const base = { query, searchUrl: searchPageUrl(origin, query), checkedAt };
   const enhanced = enhanceProductsWithGroupInfo(results, results, { query });
   const judged = enhanced.map((p) => judge(origin, p)).filter((j): j is Judged => j !== null);
@@ -193,15 +437,34 @@ export function buildExtensionCompare(
       shared: (j.product.similarTo?.sharedSpecs ?? []).slice(0, 3),
     }));
 
-  const sameItem = judged.filter((j) => j.product.inSearchedItem && j.product.matchType !== 'similar');
+  const fromSearch = judged.filter(
+    (j) => j.product.inSearchedItem && j.product.matchType !== 'similar' && notTheItemAlone(query, j.offer.title) === null
+  );
+  const verifiedNew = (j: Judged) => j.offer.trust === 'verified' && !j.notNew;
+  const candidates = fromSearch.filter(verifiedNew).sort(byPrice).map((j) => j.product);
+  const fromLists = (listed?.rows ?? []).map((p) => judge(origin, p as EnhancedProduct)).filter((j): j is Judged => j !== null);
+  // A store a list names is shown at the list's price, not the search row's.
+  const unlisted = listed ? fromSearch.filter((j) => !listed.stores.has(platformKey(j.offer.store))) : fromSearch;
+  const sameItem = [...fromLists, ...unlisted];
   if (sameItem.length > 0) {
-    const credible = sameItem.filter((j) => j.offer.trust === 'verified' && !j.notNew).sort(byPrice);
-    // Listings priced like a unit that is not new are held back, cheapest
-    // first, until one is not; the held ones keep their place in the list
-    // under a label the popup never treats as a saving.
-    while (credible.length > 0 && holdsBack(credible[0], credible, sameItem)) {
-      const held = credible.shift()!;
-      held.offer = { ...held.offer, condition: UNUSUALLY_LOW_LABEL };
+    let credible: Judged[];
+    if (listed) {
+      // Google states the condition of a listed offer, so the priced-like-
+      // a-used-unit rule below has nothing to guess at.
+      credible = fromLists.filter(verifiedNew).sort(byPrice);
+      const unchecked = unlisted.filter(verifiedNew);
+      for (const j of unchecked) j.offer = { ...j.offer, condition: UNCONFIRMED_LABEL };
+      const floor = credible[0]?.offer.price ?? 0;
+      if (unchecked.some((j) => j.offer.price < floor * (1 - UNCHECKED_TOLERANCE))) credible = [];
+    } else {
+      credible = sameItem.filter(verifiedNew).sort(byPrice);
+      // Listings priced like a unit that is not new are held back, cheapest
+      // first, until one is not; the held ones keep their place in the list
+      // under a label the popup never treats as a saving.
+      while (credible.length > 0 && holdsBack(credible[0], credible, sameItem)) {
+        const held = credible.shift()!;
+        held.offer = { ...held.offer, condition: UNUSUALLY_LOW_LABEL };
+      }
     }
     const best = credible[0] ?? null;
     // New (or unstated) units cheapest first, then units known not to be
@@ -211,7 +474,10 @@ export function buildExtensionCompare(
         (j) => j !== best && j.offer.store.toLowerCase().trim() !== best?.offer.store.toLowerCase().trim()
       )
     ).slice(0, MAX_EXTENSION_OFFERS);
-    return { ...base, match: 'same-item', best: best?.offer ?? null, offers: rest.map((j) => j.offer), twins };
+    return {
+      compare: { ...base, match: 'same-item', best: best?.offer ?? null, offers: rest.map((j) => j.offer), twins },
+      candidates,
+    };
   }
 
   // Pick could not single out the searched item: verified stores' new
@@ -221,10 +487,13 @@ export function buildExtensionCompare(
     MAX_EXTENSION_OFFERS
   );
   return {
-    ...base,
-    match: closest.length > 0 ? 'closest' : 'none',
-    best: null,
-    offers: closest.map((j) => j.offer),
-    twins,
+    compare: {
+      ...base,
+      match: closest.length > 0 ? 'closest' : 'none',
+      best: null,
+      offers: closest.map((j) => j.offer),
+      twins,
+    },
+    candidates: [],
   };
 }

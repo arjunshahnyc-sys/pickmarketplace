@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Marketing projects (the Remotion video ad) have their own tooling.
+    "marketing/**",
   ]),
 ]);
 

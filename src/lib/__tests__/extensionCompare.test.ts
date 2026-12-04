@@ -5,12 +5,31 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { buildExtensionCompare, searchPageUrl, UNUSUALLY_LOW_LABEL } from '../extensionCompare';
+import {
+  buildConfirmedExtensionCompare,
+  buildExtensionCompare,
+  listConfirms,
+  notTheItemAlone,
+  searchPageUrl,
+  siblingModelPhrase,
+  UNCONFIRMED_LABEL,
+  UNUSUALLY_LOW_LABEL,
+} from '../extensionCompare';
+import { parseOfferList } from '../exactItem';
 import type { Product } from '../types';
 
 // The route counts a search in the database after it answers; neither the
 // database nor Next's request scope exists here.
 vi.mock('../dailyStats', () => ({ bumpStat: vi.fn(async () => {}) }));
+// The paid lookup behind the route's confirmation step. Each test says what
+// Google's list of stores answers.
+const lookup = vi.hoisted(() => ({ answer: null as unknown, calls: 0 }));
+vi.mock('../exactOffers', () => ({
+  fetchOfferListJson: vi.fn(async () => {
+    lookup.calls += 1;
+    return lookup.answer;
+  }),
+}));
 vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: vi.fn() }));
 
 const ORIGIN = 'https://pickmarketplace.app';
@@ -236,11 +255,224 @@ describe('buildExtensionCompare', () => {
   });
 });
 
+// Google's list of stores for a product, as Serper /product answers.
+function offerList(title: string, offers: Array<[source: string, price: string, extra?: Record<string, unknown>]>) {
+  return {
+    product: { title },
+    offers: offers.map(([source, price, extra]) => ({
+      source,
+      price,
+      title,
+      link: `https://www.${source.toLowerCase().replace(/[^a-z]/g, '')}.com/p/1`,
+      details: ['In stock online'],
+      ...extra,
+    })),
+  };
+}
+
+describe('notTheItemAlone', () => {
+  // Every title here was announced as the best price of the searched item on 2026-12-03.
+  it.each([
+    ['sony wh-1000xm5', 'Sony WH 1000XM5 Noise Canceling Wireless Over Ear Headphones Silver 2 Year Repair and Replace Protection Plan'],
+    ['sony wf-1000xm5', 'Sony WF-1000XM5 Truly Wireless Noise Canceling Earbuds Bundle'],
+    ['bose quietcomfort ultra headphones 2nd gen', 'Bose QuietComfort Ultra 2nd Gen Noise Cancelling Headphones with AirTag 2nd Gen'],
+    ['apple ipad 11-inch a16 128gb', 'Package - Apple - 11-inch iPad A16 chip with Wi-Fi - 128GB - Blue and Pencil (USB-C)'],
+    ['keurig k-mini', 'Keurig K-Mini Mate Single Serve K-Cup Pod Coffee Maker'],
+    ['keurig k-mini', 'Keurig K-Mini Go Single Serve K-Cup Pod Coffee Maker'],
+    ['samsung galaxy buds3 pro', 'Samsung Galaxy Buds3 FE'],
+    ['samsung galaxy buds3 pro', 'Samsung Galaxy Buds3'],
+    ['ninja air fryer pro 4-in-1 af141', 'Ninja Air Fryer Pro XL 5-Qt 3-in-1'],
+    ['apple airpods max usb-c', 'Apple AirPods Max 2'],
+    ['apple airpods max', 'Custom Apple AirPods Max Headphones'],
+  ])('%s is not "%s"', (query, title) => {
+    expect(notTheItemAlone(query, title)).not.toBeNull();
+  });
+
+  it.each([
+    ['sony wh-1000xm5', 'Sony WH-1000XM5 Wireless Noise Canceling Headphones'],
+    ['samsung galaxy buds3 pro', 'Samsung Galaxy Buds 3 Pro AI True Wireless Bluetooth Earbuds'],
+    ['samsung galaxy buds3 pro', 'Samsung Galaxy Buds3 Pro Bluetooth Earbuds with Charging Case'],
+    ['ninja air fryer pro 4-in-1 af141', 'Ninja 5 qt Pro 4-in-1 AF141SD Air Fryer'],
+    ['keurig k-mini', 'Keurig K-Mini Single Serve Coffee Maker - Black, Size: 1 Count (Pack of 1)'],
+    ['google pixel buds pro 2', 'Google Pixel Buds Pro 2 - Wireless Earbuds with Active Noise Cancellation - Hazel'],
+    ['beats studio pro', 'BEATS STUDIO PRO WIRELESS HEADPHONES'],
+    ['oral-b io series 5', 'Oral-B iO Series 5 Rechargeable Electric Toothbrush w/Brush Head - Black'],
+    ['jbl flip 6', 'JBL FLIP 6 Bluetooth Portable Waterproof Speaker'],
+    ['beats studio buds +', 'Beats Studio Buds+ True Wireless Noise Cancelling Earbuds'],
+  ])('%s is "%s"', (query, title) => {
+    expect(notTheItemAlone(query, title)).toBeNull();
+  });
+
+  it('lets a search for a bundle or another model be answered with one', () => {
+    expect(notTheItemAlone('sony wf-1000xm5 bundle', 'Sony WF-1000XM5 Truly Wireless Noise Canceling Earbuds Bundle')).toBeNull();
+    expect(siblingModelPhrase('keurig k-mini mate', 'Keurig K-Mini Mate Single Serve K-Cup Pod Coffee Maker')).toBeNull();
+    expect(siblingModelPhrase('apple airpods max 2', 'Apple AirPods Max 2')).toBeNull();
+  });
+});
+
+describe('the best price is the item alone', () => {
+  it('never calls a bundle or a sibling model the best price', () => {
+    const out = buildExtensionCompare(
+      QUERY,
+      [
+        listing("Lowe's", 199.99, { name: 'Sony WH 1000XM5 Noise Canceling Wireless Headphones Silver 2 Year Repair and Replace Protection Plan' }),
+        listing('Best Buy', 249.99),
+        listing('Target', 279.99),
+      ],
+      ORIGIN,
+      NOW
+    );
+    expect(out.best).toMatchObject({ store: 'Best Buy', price: 249.99 });
+    expect(out.offers.map((o) => o.store)).not.toContain("Lowe's");
+  });
+});
+
+describe('buildConfirmedExtensionCompare', () => {
+  const row = (retailer: string, price: number, extra: Partial<Product> = {}) =>
+    listing(retailer, price, { googleProductId: `pid-${retailer}-${price}`, ...extra });
+  const TITLE = 'Sony WH-1000XM5 Wireless Noise Canceling Headphones';
+
+  function fetcherOf(lists: Record<string, unknown>) {
+    const asked: string[] = [];
+    const fetcher = async (id: string) => {
+      asked.push(id);
+      return lists[id] ?? null;
+    };
+    return { asked, fetcher };
+  }
+
+  it('keeps a best price the store is listed at', async () => {
+    const { asked, fetcher } = fetcherOf({ 'pid-Walmart-298': offerList(TITLE, [['Walmart', '$298.00'], ['Best Buy', '$329.99']]) });
+    const out = await buildConfirmedExtensionCompare(QUERY, [row('Best Buy', 329.99), row('Walmart', 298)], ORIGIN, NOW, fetcher);
+    expect(out.best).toMatchObject({ store: 'Walmart', price: 298, condition: null });
+    expect(asked).toEqual(['pid-Walmart-298']);
+  });
+
+  it('takes the list\'s price for a store over the search row\'s, and links to the store\'s own page', async () => {
+    // Pixel Buds Pro 2 on 2026-12-03: the row said Best Buy $169, the list $199.99.
+    const { fetcher } = fetcherOf({
+      'pid-Best Buy-234': offerList(TITLE, [['Best Buy', '$329.99'], ['Walmart', '$298.00']]),
+    });
+    const out = await buildConfirmedExtensionCompare(QUERY, [row('Best Buy', 234), row('Target', 310)], ORIGIN, NOW, fetcher);
+    expect(out.best).toMatchObject({ store: 'Walmart', price: 298, condition: null, link: 'https://www.walmart.com/p/1' });
+    expect(out.offers.map((o) => [o.store, o.price, o.condition])).toEqual([
+      ['Target', 310, UNCONFIRMED_LABEL],
+      ['Best Buy', 329.99, null],
+    ]);
+  });
+
+  it('calls nothing best while a cheaper row is unchecked', async () => {
+    // Sony WH-1000XM5 on 2026-12-03: Best Buy's $234 row, lists naming other
+    // stores at $398. Best Buy sold one color at $249.99.
+    const { asked, fetcher } = fetcherOf({
+      'pid-Best Buy-234': offerList(TITLE, [["Macy's", '$398.00']]),
+      'pid-Walmart-298': offerList(TITLE, [['Walmart', '$298.00']]),
+    });
+    const out = await buildConfirmedExtensionCompare(QUERY, [row('Best Buy', 234), row('Walmart', 298), row('Target', 310)], ORIGIN, NOW, fetcher);
+    expect(out.best).toBeNull();
+    expect(out.offers.find((o) => o.store === 'Best Buy')?.condition).toBe(UNCONFIRMED_LABEL);
+    expect(out.offers.find((o) => o.store === 'Walmart')?.condition).toBeNull();
+    expect(asked).toEqual(['pid-Best Buy-234', 'pid-Walmart-298']);
+  });
+
+  it('drops a row whose store the list names only refurbished or out of stock', async () => {
+    // Sony WF-1000XM5: Target's $97.99 row was Target's refurbished unit.
+    // JBL Flip 6: Walmart's $76 row was a marketplace seller's.
+    const { fetcher } = fetcherOf({
+      'pid-Target-97.99': offerList(TITLE, [
+        ['Target', '$139.99', { details: ['Refurbished', 'In stock online'] }],
+        ['Walmart - OneCall (Authorized Dealer)', '$289.95'],
+        ['RC Willey', '$250.00', { details: ['Out of stock online'] }],
+        ['Best Buy', '$299.99'],
+      ]),
+    });
+    const rows = [row('Target', 97.99), row('RC Willey', 240), row('Walmart', 320)];
+    const out = await buildConfirmedExtensionCompare(QUERY, rows, ORIGIN, NOW, fetcher, 1);
+    expect(out.best).toMatchObject({ store: 'Best Buy', price: 299.99 });
+    // A seller on Walmart's site says nothing about Walmart's own price.
+    expect(out.offers.map((o) => [o.store, o.condition])).toEqual([
+      ['Walmart - OneCall (Authorized Dealer)', 'Condition not stated'],
+      ['Walmart', UNCONFIRMED_LABEL],
+    ]);
+  });
+
+  it('ignores a list about another product', async () => {
+    const { fetcher } = fetcherOf({ 'pid-Walmart-298': offerList('Sony WH-CH520 Wireless Headphones', [['Walmart', '$298.00'], ['Best Buy', '$59.99']]) });
+    const out = await buildConfirmedExtensionCompare(QUERY, [row('Walmart', 298)], ORIGIN, NOW, fetcher);
+    expect(out.best).toBeNull();
+    expect(out.offers.map((o) => [o.store, o.condition])).toEqual([['Walmart', UNCONFIRMED_LABEL]]);
+  });
+
+  it('does not count the store at another price, refurbished, or as a marketplace seller', () => {
+    const target = row('Target', 97.99);
+    const refurbished = parseOfferList(offerList(TITLE, [['Target', '$139.99', { details: ['Refurbished', 'In stock online'] }]]));
+    const refurbishedAtPrice = parseOfferList(offerList(TITLE, [['Target', '$97.99', { title: `Refurbished ${TITLE}` }]]));
+    const otherPrice = parseOfferList(offerList(TITLE, [['Target', '$129.99']]));
+    expect(listConfirms(QUERY, target, refurbished)).toBe(false);
+    expect(listConfirms(QUERY, target, refurbishedAtPrice)).toBe(false);
+    expect(listConfirms(QUERY, target, otherPrice)).toBe(false);
+    expect(listConfirms(QUERY, target, null)).toBe(false);
+
+    const bestBuy = row('Best Buy', 349);
+    const marketplace = parseOfferList(
+      offerList(TITLE, [['Best Buy', '$349.00', { link: 'https://www.bestbuy.com/product/x/sku/13152300?ref=212&loc=marketplace' }]])
+    );
+    const bundle = parseOfferList(offerList(TITLE, [['Best Buy', '$349.00', { title: `${TITLE} Bundle` }]]));
+    const own = parseOfferList(offerList(TITLE, [['Best Buy', '$349.00', { link: 'https://www.bestbuy.com/product/x/sku/6505727' }]]));
+    expect(listConfirms(QUERY, bestBuy, marketplace)).toBe(false);
+    expect(listConfirms(QUERY, bestBuy, bundle)).toBe(false);
+    expect(listConfirms(QUERY, bestBuy, own)).toBe(true);
+  });
+
+  it('does not count a list that is about another product', () => {
+    // The Flip 6 row's lookup on 2026-12-03 answered with a bundle at one other store.
+    const walmart = row('Walmart', 76, { name: 'JBL FLIP 6 Bluetooth Portable Waterproof Speaker' });
+    const other = parseOfferList(offerList('Sony WH-CH520 Wireless Headphones', [['Walmart', '$76.00']]));
+    expect(listConfirms('jbl flip 6', walmart, other)).toBe(false);
+  });
+
+  it('claims no best price once the lookups are spent, and says which prices went unchecked', async () => {
+    const { asked, fetcher } = fetcherOf({});
+    const out = await buildConfirmedExtensionCompare(
+      QUERY,
+      [row('Best Buy', 234), row('Walmart', 298), row('Target', 310)],
+      ORIGIN,
+      NOW,
+      fetcher
+    );
+    expect(out.match).toBe('same-item');
+    expect(out.best).toBeNull();
+    expect(asked).toHaveLength(2);
+    expect(out.offers.map((o) => [o.store, o.condition])).toEqual([
+      ['Best Buy', UNCONFIRMED_LABEL],
+      ['Walmart', UNCONFIRMED_LABEL],
+      ['Target', UNCONFIRMED_LABEL],
+    ]);
+  });
+
+  it('never calls a row with no product id the best price, and spends nothing on it', async () => {
+    const { asked, fetcher } = fetcherOf({});
+    const out = await buildConfirmedExtensionCompare(QUERY, [listing('Walmart', 298), listing('Best Buy', 329.99)], ORIGIN, NOW, fetcher);
+    expect(out.best).toBeNull();
+    expect(asked).toEqual([]);
+  });
+
+  it('spends nothing when there is no best price to confirm', async () => {
+    const { asked, fetcher } = fetcherOf({});
+    const out = await buildConfirmedExtensionCompare(QUERY, [row('eBay', 240, { url: 'https://www.ebay.com/itm/1' })], ORIGIN, NOW, fetcher);
+    expect(out.best).toBeNull();
+    expect(asked).toEqual([]);
+  });
+});
+
 describe('GET /api/extension/compare', () => {
   let calls = 0;
 
   beforeEach(() => {
     calls = 0;
+    lookup.calls = 0;
+    lookup.answer = offerList('Sony WH-1000XM5 Wireless Noise Canceling Headphones', [['Walmart', '$298.00'], ['Best Buy', '$329.99']]);
+    (globalThis as { __pickExtensionAnswers?: Map<string, unknown> }).__pickExtensionAnswers?.clear();
     (globalThis as { __pickSearchCache?: Map<string, unknown> }).__pickSearchCache?.clear();
     (globalThis as { __pickRateLimitBuckets?: Map<string, unknown> }).__pickRateLimitBuckets?.clear();
     vi.stubEnv('SERPER_API_KEY', 'test-key');
@@ -252,6 +484,7 @@ describe('GET /api/extension/compare', () => {
           title: 'Sony WH-1000XM5 Wireless Noise Canceling Headphones',
           source,
           price,
+          productId: `pid-${source}`,
           link: 'https://www.google.com/search?ibp=oshop&q=sony',
           imageUrl: 'https://img.example/x.jpg',
           rating: 4.7,
@@ -289,11 +522,24 @@ describe('GET /api/extension/compare', () => {
     expect(body.searchUrl).toBe('http://localhost:3000/?q=sony%20wh-1000xm5');
   });
 
-  it('pays for one search however the same product is asked for', async () => {
+  it('pays for one search and one confirmation however the same product is asked for', async () => {
     await ask('sony wh-1000xm5');
     await ask('  Sony   WH-1000XM5 ');
     await ask('sony wh-1000xm5');
     expect(calls).toBe(1);
+    expect(lookup.calls).toBe(1);
+  });
+
+  it('claims no best price when the list of stores does not back the search row', async () => {
+    lookup.answer = offerList('Sony WH-1000XM5 Wireless Noise Canceling Headphones', [["Macy's", '$398.00']]);
+    const body = await (await ask('sony wh-1000xm5')).json();
+    expect(body.best).toBeNull();
+    expect(body.offers.map((o: { store: string; condition: string | null }) => [o.store, o.condition])).toEqual([
+      ['Walmart', UNCONFIRMED_LABEL],
+      ['Best Buy', UNCONFIRMED_LABEL],
+      ["Macy's", null],
+    ]);
+    expect(lookup.calls).toBe(2);
   });
 
   it('rejects an empty, one-letter or oversized query without searching', async () => {
