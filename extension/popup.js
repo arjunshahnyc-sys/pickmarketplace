@@ -39,6 +39,11 @@ const els = {
   verdictSub: $('verdict-sub'),
   verdictLink: $('verdict-link'),
   verdictImage: $('verdict-image'),
+  verdictBadge: $('verdict-badge'),
+  verdictBadgeText: $('verdict-badge-text'),
+  verdictCompare: $('verdict-compare'),
+  loading: $('loading'),
+  ticker: $('ticker'),
   lead: $('lead'),
   leadList: $('lead-list'),
   more: $('more'),
@@ -75,12 +80,25 @@ function setLink(anchor, url) {
   return Boolean(safe);
 }
 
-function setStatus(text, isError = false) {
+function setStatus(text, isError = false, busy = false) {
   els.status.textContent = text;
+  els.status.classList.toggle('busy', busy);
   els.status.classList.toggle('error', isError);
 }
 
+/** How long each store stays in the line under "Show more stores". */
+const TICKER_MS = 2000;
+let tickerTimer = null;
+
+function stopTicker() {
+  if (tickerTimer !== null) clearInterval(tickerTimer);
+  tickerTimer = null;
+  els.ticker.hidden = true;
+  els.ticker.replaceChildren();
+}
+
 function clearAnswer() {
+  stopTicker();
   for (const section of [els.verdict, els.lead, els.more, els.offers, els.twins, els.foot]) section.hidden = true;
   els.more.open = false;
   els.leadList.replaceChildren();
@@ -200,6 +218,78 @@ function validOffer(offer) {
   );
 }
 
+// A store's initial on a tile of its own colour, so a list of stores can be
+// told apart at a glance without anyone's logo.
+function storeChip(store) {
+  const name = String(store).trim();
+  let hash = 0;
+  for (const ch of name.toLowerCase()) hash = (hash * 31 + ch.charCodeAt(0)) % 360;
+  const chip = node('span', 'chip', (name.match(/[a-z0-9]/i)?.[0] ?? '?').toUpperCase());
+  chip.style.setProperty('--hue', String(hash));
+  return chip;
+}
+
+/**
+ * The store's logo, from the same files the site shows (pickmarketplace.app
+ * /logos, named by the store's letters and digits). A store Pick has no
+ * logo for, or a seller on another store's site ("Walmart - OneCall"),
+ * gets its lettered tile instead.
+ */
+function storeMark(store) {
+  const name = String(store).trim();
+  const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!slug || name.includes(' - ')) return storeChip(name);
+  const tile = node('span', 'logo');
+  const img = document.createElement('img');
+  img.alt = '';
+  img.referrerPolicy = 'no-referrer';
+  img.addEventListener('error', () => tile.replaceWith(storeChip(name)));
+  img.src = `${PICK_ORIGIN}/logos/${slug}.svg`;
+  tile.append(img);
+  return tile;
+}
+
+function verifiedMark() {
+  const mark = node('span', 'verified', '\u2713');
+  mark.title = 'Verified store';
+  return mark;
+}
+
+/** Two bars: what this page charges and what the cheaper store charges. */
+function drawCompare(pagePrice, top) {
+  els.verdictCompare.replaceChildren();
+  const row = (label, price, share, className) => {
+    const line = node('div', `compare-row ${className}`);
+    line.append(node('span', 'compare-label', label));
+    const track = node('span', 'compare-track');
+    const bar = node('span', 'compare-bar');
+    bar.style.setProperty('--share', `${Math.max(8, Math.round(share * 100))}%`);
+    track.append(bar);
+    line.append(track, node('span', 'compare-price', formatUsd(price)));
+    return line;
+  };
+  els.verdictCompare.append(row('This page', pagePrice, 1, 'here'), row(top.store, top.price, top.price / pagePrice, 'best'));
+  els.verdictCompare.hidden = false;
+}
+
+/** One other store at a time under the fold's label, until the fold is opened. */
+function startTicker(offers) {
+  stopTicker();
+  const shown = offers.filter((offer) => typeof offer.store === 'string');
+  if (shown.length === 0) return;
+  let index = 0;
+  const show = () => {
+    const offer = shown[index % shown.length];
+    const item = node('span', 'ticker-item');
+    item.append(storeMark(offer.store), node('span', 'ticker-store', offer.store), node('span', 'ticker-price', formatUsd(offer.price)));
+    els.ticker.replaceChildren(item);
+    index += 1;
+  };
+  show();
+  els.ticker.hidden = false;
+  if (shown.length > 1) tickerTimer = setInterval(show, TICKER_MS);
+}
+
 function offerRow(offer, extraTag) {
   const li = document.createElement('li');
   const link = node('a', 'offer');
@@ -221,7 +311,10 @@ function offerRow(offer, extraTag) {
   }
 
   const body = node('span', 'offer-body');
-  body.append(node('div', 'offer-store', offer.store));
+  const storeLine = node('div', 'offer-store');
+  storeLine.append(storeMark(offer.store), node('span', 'offer-store-name', offer.store));
+  if (offer.trust === 'verified' && !offer.condition) storeLine.append(verifiedMark());
+  body.append(storeLine);
   if (typeof offer.title === 'string' && offer.title) body.append(node('div', 'offer-title', offer.title));
   const tags = node('div', 'offer-tags');
   const parts = [];
@@ -257,14 +350,25 @@ function draw(data, query) {
   els.verdict.classList.toggle('good', v.kind === 'cheaper');
   els.verdictLink.hidden = true;
   els.verdictSub.textContent = '';
-  // The picture of the listing the headline names, when it names one.
-  const topImage = v.top && typeof v.top.image === 'string' && /^https:\/\//i.test(v.top.image) ? v.top.image : null;
-  els.verdictImage.hidden = !topImage || !['cheaper', 'price-only'].includes(v.kind);
+  els.verdictCompare.hidden = true;
+  // A check mark only where Pick confirmed something good.
+  const badge = { cheaper: 'Cheaper at a trusted store', 'good-price': 'You are on a good price', 'price-only': 'Cheapest trusted price' }[v.kind];
+  els.verdictBadge.hidden = !badge;
+  els.verdictBadgeText.textContent = badge ?? '';
+  els.verdict.dataset.kind = v.kind;
+  // The product's picture: the headline's listing first, then any other
+  // listing of the same item. Closest matches may be another product, so
+  // no picture stands for them.
+  const picture = (offer) => (offer && typeof offer.image === 'string' && /^https:\/\//i.test(offer.image) ? offer.image : null);
+  const topImage = data.match === 'same-item' ? [v.top, best, ...offers].map(picture).find(Boolean) ?? null : null;
+  els.verdictImage.hidden = !topImage;
   if (!els.verdictImage.hidden) els.verdictImage.src = topImage;
   else els.verdictImage.removeAttribute('src');
   if (v.kind === 'cheaper') {
     els.verdictHead.textContent = `${formatUsd(v.saving)} less at ${v.top.store}`;
-    els.verdictSub.textContent = `${v.top.store} has it for ${formatUsd(v.top.price)}. This page: ${formatUsd(page.price)}.`;
+    const percent = Math.round((v.saving / page.price) * 100);
+    els.verdictSub.textContent = `${v.top.store} has it for ${formatUsd(v.top.price)}${percent >= 1 ? `, ${percent}% under this page` : ''}.`;
+    drawCompare(page.price, v.top);
     els.verdictLink.textContent = `See it at ${v.top.store}`;
     els.verdictLink.hidden = !setLink(els.verdictLink, v.top.link);
   } else if (v.kind === 'good-price') {
@@ -272,7 +376,7 @@ function draw(data, query) {
     els.verdictSub.textContent = `The cheapest other trusted store Pick found is ${v.top.store} at ${formatUsd(v.top.price)}.`;
   } else if (v.kind === 'price-only') {
     els.verdictHead.textContent = `${formatUsd(v.top.price)} at ${v.top.store}`;
-    els.verdictSub.textContent = 'The cheapest trusted price Pick found.';
+    els.verdictSub.textContent = 'New, at a store Pick trusts.';
     els.verdictLink.textContent = `See it at ${v.top.store}`;
     els.verdictLink.hidden = !setLink(els.verdictLink, v.top.link);
   } else if (v.kind === 'no-other-store') {
@@ -326,6 +430,7 @@ function draw(data, query) {
     if (twins.length > 0) parts.push(count(twins.length, 'cheaper lookalike', 'cheaper lookalikes'));
     els.moreSummary.textContent = `Show ${parts.join(' and ')}`;
     els.more.hidden = false;
+    startTicker([...listed, ...twins]);
   }
 
   const checked = new Date(data.checkedAt);
@@ -346,10 +451,12 @@ async function search(rawQuery) {
   }
   const serial = (searchSerial += 1);
   clearAnswer();
-  setStatus('Checking prices…');
+  setStatus('Checking prices at trusted stores…', false, true);
+  els.loading.hidden = false;
   els.go.disabled = true;
   const outcome = await askPick(query);
   if (serial !== searchSerial) return;
+  els.loading.hidden = true;
   els.go.disabled = false;
   if (outcome.error) {
     setStatus(ERROR_TEXT[outcome.error] ?? ERROR_TEXT.unavailable, true);
@@ -392,7 +499,7 @@ async function start() {
     search(els.query.value);
   });
 
-  setStatus('Reading this page…');
+  setStatus('Reading this page…', false, true);
   const found = await readPage();
   const name = typeof found?.name === 'string' ? found.name : '';
   const host = typeof found?.host === 'string' ? found.host : '';
@@ -422,6 +529,11 @@ async function start() {
   );
   els.query.focus();
 }
+
+// Opening the fold shows every store, so the one-at-a-time line stops.
+els.more.addEventListener('toggle', () => {
+  if (els.more.open) stopTicker();
+});
 
 els.verdictImage.addEventListener('error', () => {
   els.verdictImage.hidden = true;

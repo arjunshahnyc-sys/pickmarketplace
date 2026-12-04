@@ -29,11 +29,32 @@
 
       <p id="status" class="status" role="status" aria-live="polite"></p>
 
+      <!-- Shown while Pick is asked: the shape of the answer, shimmering. -->
+      <div id="loading" class="loading" hidden aria-hidden="true">
+        <div class="skeleton skeleton-card">
+          <span class="shimmer block"></span>
+          <span class="skeleton-lines">
+            <span class="shimmer line short"></span>
+            <span class="shimmer line"></span>
+            <span class="shimmer line button-line"></span>
+          </span>
+        </div>
+        <div class="skeleton skeleton-row"><span class="shimmer line"></span></div>
+      </div>
+
       <section id="verdict" class="verdict" hidden>
         <img id="verdict-image" class="verdict-image" alt="" referrerpolicy="no-referrer" hidden />
         <div class="verdict-text">
+          <p id="verdict-badge" class="badge" hidden>
+            <svg class="check" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+              <circle cx="10" cy="10" r="10" />
+              <path d="M5.5 10.4l3 3 6-6.4" />
+            </svg>
+            <span id="verdict-badge-text"></span>
+          </p>
           <p id="verdict-head" class="verdict-head"></p>
           <p id="verdict-sub" class="verdict-sub"></p>
+          <div id="verdict-compare" class="compare" hidden></div>
           <a id="verdict-link" class="button" target="_blank" rel="noopener" hidden></a>
         </div>
       </section>
@@ -45,7 +66,11 @@
 
       <!-- Everything past the one best answer waits behind a click. -->
       <details id="more" class="more" hidden>
-        <summary id="more-summary"></summary>
+        <summary>
+          <span class="more-top"><span id="more-summary"></span><span class="more-sign" aria-hidden="true"></span></span>
+          <!-- One of the other stores at a time, changing every two seconds. -->
+          <span id="ticker" class="ticker" hidden aria-hidden="true"></span>
+        </summary>
 
       <section id="offers" hidden>
         <h2 id="offers-title" class="eyebrow"></h2>

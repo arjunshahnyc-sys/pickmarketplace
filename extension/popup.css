@@ -334,3 +334,473 @@ button:disabled {
   flex: 1;
   min-width: 0;
 }
+
+/* ── 2026-12 look ─────────────────────────────────────────────────────────
+   What other price extensions do well, in Pick's colours: one clear answer
+   with a check mark, the saving shown as two bars, stores told apart by a
+   coloured tile, and movement that says the popup is alive. */
+
+:root {
+  --shadow: 0 1px 2px rgba(20, 40, 36, 0.06), 0 6px 18px rgba(20, 40, 36, 0.07);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --teal: #3db8a9;
+    --teal-dark: #5cc4b6;
+    --ink: #eef2f1;
+    --muted: #9aa5a2;
+    --line: #2a3331;
+    --paper: #0f1312;
+    --card: #171c1b;
+    --good: #14302c;
+    --warn: #33290f;
+    --warn-ink: #f0c36a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 22px rgba(0, 0, 0, 0.35);
+  }
+  button,
+  .button {
+    color: #06211d;
+  }
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.brand {
+  letter-spacing: -0.01em;
+}
+
+.bar-link {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.bar-link:hover {
+  border-color: var(--teal);
+}
+
+button,
+.button {
+  transition: background 0.15s, transform 0.15s var(--ease), box-shadow 0.15s;
+}
+
+button:active,
+.button:active {
+  transform: scale(0.97);
+}
+
+/* The answer card. */
+.verdict {
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  animation: rise 0.35s var(--ease) both;
+}
+
+.verdict[data-kind="cheaper"],
+.verdict[data-kind="good-price"],
+.verdict[data-kind="price-only"] {
+  border-color: color-mix(in srgb, var(--teal) 35%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--teal) 9%, var(--card)), var(--card) 70%);
+}
+
+.verdict-image {
+  border: 1px solid var(--line);
+  animation: pop 0.4s var(--ease) 0.05s both;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 3px 9px 3px 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--teal) 16%, transparent);
+  color: var(--teal-dark);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.check circle {
+  fill: var(--teal);
+  transform-origin: center;
+  animation: pop 0.35s var(--ease) 0.15s both;
+}
+
+.check path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 14;
+  stroke-dashoffset: 14;
+  animation: draw 0.3s ease-out 0.4s forwards;
+}
+
+.verdict-head {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.verdict[data-kind="cheaper"] .verdict-head {
+  color: var(--teal-dark);
+}
+
+.verdict .button {
+  display: block;
+  margin-top: 12px;
+  padding: 9px 12px;
+  text-align: center;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--teal) 35%, transparent);
+}
+
+.verdict .button::after {
+  content: "\2192";
+  display: inline-block;
+  margin-left: 6px;
+  transition: transform 0.15s var(--ease);
+}
+
+.verdict .button:hover::after {
+  transform: translateX(3px);
+}
+
+/* This page against the cheaper store. */
+.compare {
+  margin-top: 10px;
+  display: grid;
+  gap: 5px;
+}
+
+.compare-row {
+  display: grid;
+  grid-template-columns: 74px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.compare-label {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compare-track {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+  overflow: hidden;
+}
+
+.compare-bar {
+  display: block;
+  height: 100%;
+  width: var(--share);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+  transform-origin: left;
+  animation: grow 0.6s var(--ease) 0.25s both;
+}
+
+.compare-row.best .compare-bar {
+  background: var(--teal);
+  animation-delay: 0.4s;
+}
+
+.compare-row.best .compare-label,
+.compare-row.best .compare-price {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.compare-row.here .compare-price {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* A store's tile. */
+.chip {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: hsl(var(--hue) 55% 42%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.verified {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.offer-store {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.offer-store-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list {
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.offer {
+  transition: background 0.15s, padding-left 0.15s var(--ease);
+}
+
+.offer:hover {
+  padding-left: 14px;
+}
+
+.offer img,
+.offer .no-image {
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+/* A row with no picture is told apart by its store tile alone. */
+.offer .no-image {
+  display: none;
+}
+
+/* Rows arrive one after another when the fold opens. */
+.more[open] .list li {
+  animation: rise 0.3s var(--ease) both;
+}
+
+.more[open] .list li:nth-child(2) { animation-delay: 0.05s; }
+.more[open] .list li:nth-child(3) { animation-delay: 0.1s; }
+.more[open] .list li:nth-child(4) { animation-delay: 0.15s; }
+.more[open] .list li:nth-child(5) { animation-delay: 0.2s; }
+.more[open] .list li:nth-child(n + 6) { animation-delay: 0.25s; }
+
+/* The fold, with one store at a time under its label. */
+.more > summary {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s, transform 0.15s var(--ease);
+}
+
+.more > summary::after,
+.more[open] > summary::after {
+  content: none;
+}
+
+.more > summary:active {
+  transform: scale(0.99);
+}
+
+.more-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.more-sign {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--teal) 16%, transparent);
+  transition: transform 0.25s var(--ease);
+}
+
+.more-sign::before {
+  content: "+";
+  font-size: 16px;
+  line-height: 1;
+}
+
+.more[open] .more-sign {
+  transform: rotate(45deg);
+}
+
+.ticker {
+  display: block;
+  height: 30px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  overflow: hidden;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.ticker-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  animation: ticker-in 0.4s var(--ease) both;
+}
+
+.ticker-store {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ticker-price {
+  font-weight: 700;
+}
+
+/* While Pick is asked. */
+.loading {
+  margin-bottom: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.skeleton {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.skeleton-lines {
+  flex: 1;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.shimmer {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--line) 25%, color-mix(in srgb, var(--line) 40%, var(--card)) 50%, var(--line) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+
+.skeleton-row .line { flex: 1; height: 16px; }
+.shimmer.block { width: 72px; height: 72px; flex: none; border-radius: 8px; }
+.shimmer.line { height: 12px; }
+.shimmer.line.short { width: 55%; height: 16px; }
+.shimmer.line.button-line { height: 30px; border-radius: 10px; margin-top: 4px; }
+
+.status.busy:not(.error):not(:empty)::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--teal);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes grow {
+  from { transform: scaleX(0); }
+  to { transform: none; }
+}
+
+@keyframes ticker-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes shimmer {
+  to { background-position: -200% 0; }
+}
+
+@keyframes pulse {
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .check path {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* A store's logo on a white tile, so it keeps its colours in the dark version. */
+.logo {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 22px;
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.logo img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* The product's picture leads the answer. */
+.verdict-image {
+  width: 84px;
+  height: 84px;
+  padding: 4px;
+  border-radius: 10px;
+}
