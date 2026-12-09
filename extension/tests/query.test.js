@@ -96,6 +96,32 @@ describe('hostLabel and sameStore', () => {
   });
 });
 
+describe('sameStore across the ways stores write their addresses', () => {
+  it.each([
+    ['H&M', 'www2.hm.com'],
+    ['Old Navy', 'oldnavy.gap.com'],
+    ['Barnes & Noble', 'www.barnesandnoble.com'],
+    ['Crate & Barrel', 'www.crateandbarrel.com'],
+    ['LG', 'www.lg.com'],
+    ['HP', 'www.hp.com'],
+    ['Zappos.com', 'www.zappos.com'],
+    ['lululemon', 'shop.lululemon.com'],
+    ['John Lewis', 'www.johnlewis.co.uk'],
+  ])('%s is %s', (store, host) => {
+    expect(sameStore(store, host)).toBe(true);
+  });
+
+  it.each([
+    ['HP', 'www.shop.com'],
+    ['LG', 'www.lego.com'],
+    ['Gap', 'www.target.com'],
+    ['Walmart', 'shop.app'],
+    ['Walmart - OneCall', 'www.bestbuy.com'],
+  ])('%s is not %s', (store, host) => {
+    expect(sameStore(store, host)).toBe(false);
+  });
+});
+
 describe('stripSiteName', () => {
   it('drops the store around a title', () => {
     expect(stripSiteName('CeraVe Moisturizing Cream 16 oz | Walmart.com', 'Walmart.com', 'www.walmart.com')).toBe(
@@ -183,6 +209,24 @@ describe('buildQuery', () => {
   });
 });
 
+describe('buildQuery with who the product is for', () => {
+  const nb = { brand: 'New Balance', siteName: 'New Balance United States of America', host: 'www.newbalance.com' };
+
+  it('adds it after the brand when the name does not say', () => {
+    expect(buildQuery({ ...nb, name: 'Fresh Foam X 880v15', audience: 'men' })).toBe("New Balance Men's Fresh Foam X 880v15");
+    expect(buildQuery({ ...nb, name: '574 Core', audience: 'women' })).toBe("New Balance Women's 574 Core");
+    expect(buildQuery({ name: 'Dri-FIT Running Shorts', audience: 'kids' })).toBe("Kids' Dri-FIT Running Shorts");
+  });
+
+  it('leaves a name alone that already says, and a product for anyone', () => {
+    expect(buildQuery({ ...nb, name: "Men's Sport Essentials Fleece Jogger", audience: 'men' })).toBe("New Balance Men's Sport Essentials Fleece Jogger");
+    expect(buildQuery({ ...nb, name: 'Unisex 530', audience: 'men' })).toBe('New Balance Unisex 530');
+    expect(buildQuery({ ...nb, name: '530', audience: '' })).toBe('New Balance 530');
+    expect(buildQuery({ ...nb, name: '530', audience: 'everyone' })).toBe('New Balance 530');
+    expect(buildQuery({ name: 'Sony WH-1000XM5 Wireless Headphones' })).toBe('Sony WH-1000XM5 Wireless Headphones');
+  });
+});
+
 describe('normalizeQuery and formatUsd', () => {
   it('gives one spelling per search', () => {
     expect(normalizeQuery('  Sony   WH-1000XM5 ')).toBe('sony wh-1000xm5');
@@ -255,6 +299,30 @@ describe('verdict', () => {
     expect(verdict(answer(null, [offer('eBay', 150, { trust: 'marketplace' })]), { pagePrice: 329.99, host: 'x.com' }).kind).toBe(
       'no-other-store'
     );
+  });
+
+  it('names what it found when nothing is confirmed elsewhere, and never as a saving', () => {
+    // New Balance 880v15 on newbalance.com, 2026-12-08: New Balance was the
+    // only confirmed store; REI's price was unconfirmed; two small shops.
+    const rei = offer('REI', 115.73, { condition: 'Price not confirmed. Check the store', unconfirmed: true });
+    const v = verdict(answer(offer('New Balance', 114.99), [rei, offer('Fleet Feet', 114.95, { trust: 'unknown' })]), {
+      pagePrice: 114.99,
+      host: 'www.newbalance.com',
+    });
+    expect(v).toMatchObject({ kind: 'no-other-store', top: null, saving: null, others: 2 });
+    expect(v.unconfirmed).toBe(rei);
+    // Only unverified sellers elsewhere: a count, no store named.
+    const none = verdict(answer(offer('New Balance', 114.99), [offer('Fleet Feet', 114.95, { trust: 'unknown' })]), {
+      pagePrice: 114.99,
+      host: 'www.newbalance.com',
+    });
+    expect(none).toMatchObject({ kind: 'no-other-store', unconfirmed: null, others: 1 });
+    // Nothing but the page's own store.
+    expect(verdict(answer(offer('New Balance', 114.99)), { pagePrice: 114.99, host: 'www.newbalance.com' })).toMatchObject({
+      kind: 'no-other-store',
+      unconfirmed: null,
+      others: 0,
+    });
   });
 
   it('claims nothing for closest matches or empty answers', () => {

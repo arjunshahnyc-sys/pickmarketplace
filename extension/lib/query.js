@@ -6,6 +6,9 @@ const MAX_QUERY_CHARS = 120;
 /** A query has said enough once it has this many words. */
 const ENOUGH_WORDS = 3;
 
+const AUDIENCE_WORDS = { men: "Men's", women: "Women's", kids: "Kids'" };
+const NAMES_AUDIENCE = /\b(?:men|mens|men's|women|womens|women's|wmns|ladies|kids|kids'|kid's|boys|boys'|girls|girls'|youth|toddler|unisex)\b/i;
+
 const TRAILING_CONNECTORS = new Set(['for', 'with', 'and', 'or', 'to', 'the', 'of', 'in', 'by', 'a', 'an', 'w/']);
 
 const collapse = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -65,12 +68,28 @@ export function hostLabel(host) {
   return parts[parts.length - (twoPartSuffix ? 3 : 2)] ?? '';
 }
 
-/** Whether a store name from Pick is the site the shopper is already on. */
+/**
+ * Whether a store name from Pick is the site the shopper is already on.
+ * The store's name is looked for in every part of the address, so that
+ * "Old Navy" is oldnavy.gap.com; "&" is also read as "and" ("Crate &
+ * Barrel" is crateandbarrel.com); and a two-letter name has to be a whole
+ * part of the address ("H&M" is www2.hm.com, "LG" is lg.com). Before
+ * 2026-12-08 names under three letters never matched, and an H&M page was
+ * told "$5.00 less at H&M".
+ */
 export function sameStore(store, host) {
-  const name = collapse(store);
-  const label = collapse(hostLabel(host));
-  if (name.length < 3 || label.length < 3) return false;
-  return name.includes(label) || label.includes(name);
+  const raw = String(store ?? '').replace(/\.com\b/i, '');
+  const names = [...new Set([collapse(raw), collapse(raw.replace(/&/g, ' and '))])].filter((n) => n.length >= 2);
+  const parts = String(host ?? '').toLowerCase().split('.').filter(Boolean);
+  // Not the ending ("com", "co.uk") and not "www".
+  const twoPartSuffix = parts.length >= 3 && parts[parts.length - 2].length <= 3 && parts[parts.length - 1].length === 2;
+  const labels = parts
+    .slice(0, parts.length - (twoPartSuffix ? 2 : 1))
+    .map(collapse)
+    .filter((label) => label.length >= 2 && !/^www\d*$/.test(label));
+  return names.some((name) =>
+    labels.some((label) => name === label || (name.length >= 3 && label.length >= 3 && (name.includes(label) || label.includes(name))))
+  );
 }
 
 /** A page title without the store's name around it ("... | Walmart.com", "Amazon.com: ..."). */
@@ -101,7 +120,7 @@ export function stripSiteName(title, siteName = '', host = '') {
  * selling points follow a comma or a dash, so the title is read in those
  * pieces and stops once it has said enough.
  */
-export function buildQuery({ name, brand = '', siteName = '', host = '' } = {}) {
+export function buildQuery({ name, brand = '', audience = '', siteName = '', host = '' } = {}) {
   let title = stripSiteName(name, siteName, host)
     .replace(/[™®©]/g, '')
     .replace(/[()[\]{}"“”]/g, ' ')
@@ -135,6 +154,15 @@ export function buildQuery({ name, brand = '', siteName = '', host = '' } = {}) 
   const brandName = tidy(brand);
   if (brandName && brandName.length <= 30 && !collapse(words.join(' ')).includes(collapse(brandName))) {
     words = [...brandName.split(' '), ...words].slice(0, MAX_QUERY_WORDS);
+  }
+
+  // Who it is for, when the page says so and the name does not: "Fresh
+  // Foam X 880v15" on a men's page is searched as "New Balance Men's Fresh
+  // Foam X 880v15", or the answer mixes in the women's shoe.
+  const who = AUDIENCE_WORDS[audience];
+  if (who && !NAMES_AUDIENCE.test(words.join(' '))) {
+    const lead = brandName && collapse(words.slice(0, brandName.split(' ').length).join(' ')) === collapse(brandName) ? brandName.split(' ').length : 0;
+    words = [...words.slice(0, lead), who, ...words.slice(lead)].slice(0, MAX_QUERY_WORDS + 1);
   }
 
   let query = words.join(' ');
@@ -189,8 +217,17 @@ export function verdict(result, { pagePrice = null, host = '' } = {}) {
   const trusted = [result.best, ...(result.offers ?? [])].filter(usable);
   const elsewhere = trusted.filter((offer) => !sameStore(offer.store, host)).sort((a, b) => a.price - b.price);
   const top = elsewhere[0] ?? null;
-  // Trusted listings exist only on this very site, or not at all.
-  if (!top) return { kind: 'no-other-store', top: null, saving: null };
+  // Trusted listings exist only on this very site, or not at all. What is
+  // left to show: another verified store whose price Pick could not confirm
+  // (`unconfirmed`), and how many other sellers list the item (`others`).
+  // Neither is ever a saving.
+  if (!top) {
+    const listed = [result.best, ...(result.offers ?? [])].filter(
+      (offer) => offer && typeof offer.price === 'number' && offer.price > 0 && !sameStore(offer.store, host)
+    );
+    const unconfirmed = listed.filter((offer) => offer.trust === 'verified' && offer.unconfirmed === true).sort((a, b) => a.price - b.price)[0] ?? null;
+    return { kind: 'no-other-store', top: null, saving: null, unconfirmed, others: listed.length };
+  }
   if (pagePrice === null) return { kind: 'price-only', top, saving: null };
   const saving = Math.round((pagePrice - top.price) * 100) / 100;
   if (saving >= MIN_SAVING_DOLLARS && saving >= pagePrice * MIN_SAVING_SHARE) return { kind: 'cheaper', top, saving };

@@ -60,7 +60,7 @@ const els = {
 };
 
 /** What the page told us; filled by start(). */
-const page = { price: null, host: '' };
+const page = { price: null, host: '', query: '', variants: false };
 /** Only the newest search may draw. */
 let searchSerial = 0;
 
@@ -368,7 +368,19 @@ function draw(data, query) {
   els.verdictImage.hidden = !topImage;
   if (!els.verdictImage.hidden) els.verdictImage.src = topImage;
   else els.verdictImage.removeAttribute('src');
-  if (v.kind === 'cheaper') {
+  if (v.kind === 'cheaper' && page.variants) {
+    // Clothes, shoes and anything sold in several colours or sizes: the
+    // lower price is real, but Pick cannot tell whether it is for the one
+    // on this page (a Chestnut slipper at $129.95 was told "$51.96 less at
+    // Nordstrom", which was a sale colour). So the price is named and the
+    // saving is not claimed.
+    els.verdictBadgeText.textContent = 'Lower price at a trusted store';
+    els.verdictHead.textContent = `From ${formatUsd(v.top.price)} at ${v.top.store}`;
+    els.verdictSub.textContent = `This page shows ${formatUsd(page.price)}. The lower price may be for another colour or size, so check it matches before you buy.`;
+    els.verdict.classList.remove('good');
+    els.verdictLink.textContent = `See it at ${v.top.store}`;
+    els.verdictLink.hidden = !setLink(els.verdictLink, v.top.link);
+  } else if (v.kind === 'cheaper') {
     els.verdictHead.textContent = `${formatUsd(v.saving)} less at ${v.top.store}`;
     const percent = Math.round((v.saving / page.price) * 100);
     els.verdictSub.textContent = `${v.top.store} has it for ${formatUsd(v.top.price)}${percent >= 1 ? `, ${percent}% under this page` : ''}.`;
@@ -384,11 +396,18 @@ function draw(data, query) {
     els.verdictLink.textContent = `See it at ${v.top.store}`;
     els.verdictLink.hidden = !setLink(els.verdictLink, v.top.link);
   } else if (v.kind === 'no-other-store') {
-    els.verdictHead.textContent = 'No other trusted store found';
-    els.verdictSub.textContent =
-      offers.length > 0 || best
-        ? 'Pick found this item, but not new at another store it trusts.'
-        : 'Pick found no other store selling this item.';
+    // Say what was found, not only what was not: "No other trusted store
+    // found" above a folded list of five stores read as "no alternatives".
+    if (v.unconfirmed) {
+      els.verdictHead.textContent = `${v.unconfirmed.store} lists it at ${formatUsd(v.unconfirmed.price)}`;
+      els.verdictSub.textContent = 'Pick could not confirm that price. Check it on the store before you compare.';
+    } else if (v.others > 0) {
+      els.verdictHead.textContent = 'No trusted store has it for less';
+      els.verdictSub.textContent = `${v.others === 1 ? '1 other seller lists' : `${v.others} other sellers list`} this item, but none is a store Pick can vouch for at a confirmed price.`;
+    } else {
+      els.verdictHead.textContent = 'No other store found';
+      els.verdictSub.textContent = best ? 'Pick found this item only at the store you are on.' : 'Pick found no other store selling this item.';
+    }
   } else if (v.kind === 'closest') {
     els.verdictHead.textContent = 'Pick could not confirm the exact item';
     els.verdictSub.textContent = 'These are the closest matches at trusted stores. Check the name before comparing prices.';
@@ -404,6 +423,12 @@ function draw(data, query) {
   // answer; every other listing waits behind the "Show…" line.
   if (v.kind === 'closest' && listed.length > 0) {
     els.leadList.append(offerRow(listed.shift(), ''));
+    els.lead.hidden = false;
+  }
+  // The store the headline names sits right under it, with its link.
+  if (v.kind === 'no-other-store' && v.unconfirmed && listed.includes(v.unconfirmed)) {
+    listed.splice(listed.indexOf(v.unconfirmed), 1);
+    els.leadList.append(offerRow(v.unconfirmed, ''));
     els.lead.hidden = false;
   }
   if (listed.length > 0) {
@@ -441,7 +466,9 @@ function draw(data, query) {
   const time = Number.isNaN(checked.getTime())
     ? ''
     : ` Checked ${checked.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
-  els.footNote.textContent = `Item prices, before shipping and tax.${time}`;
+  // Stores price colours and sizes differently, and Pick cannot see which
+  // one the shopper picked on the page.
+  els.footNote.textContent = `Item prices, before shipping and tax. Colour and size can change the price.${time}`;
   setLink(els.footLink, allUrl);
   els.foot.hidden = false;
 }
@@ -496,18 +523,38 @@ async function readPage() {
   }
 }
 
+const READ_RETRIES = 2;
+const READ_RETRY_MS = 700;
+/** The page has not finished loading, or opened only a few seconds ago. */
+const stillLoading = (found) => found.ready !== 'complete' || (typeof found.ageMs === 'number' && found.ageMs < 4000);
+
 async function start() {
   setLink(els.openPick, PICK_ORIGIN);
   els.form.addEventListener('submit', (event) => {
     event.preventDefault();
+    // A search the shopper typed is for another product: the page's price
+    // says nothing about it. ("usb c cable" typed on a $348 headphone page
+    // was announced as "$268.00 less, 77% under this page".)
+    if (normalizeQuery(els.query.value) !== normalizeQuery(page.query)) {
+      page.price = null;
+      page.variants = false;
+      els.page.hidden = true;
+    }
     search(els.query.value);
   });
 
   setStatus('Reading this page…', false, true);
-  const found = await readPage();
+  let found = await readPage();
+  // A page that is still drawing itself (stores that build the product in
+  // the browser publish its data a moment after the page opens) gets
+  // another look, twice at most, before the popup settles for a search box.
+  for (let again = 0; again < READ_RETRIES && found && !found.isProduct && stillLoading(found); again += 1) {
+    await new Promise((resolve) => setTimeout(resolve, READ_RETRY_MS));
+    found = (await readPage()) ?? found;
+  }
   const name = typeof found?.name === 'string' ? found.name : '';
   const host = typeof found?.host === 'string' ? found.host : '';
-  const query = found ? buildQuery({ name, brand: found.brand, siteName: found.siteName, host }) : '';
+  const query = found ? buildQuery({ name, brand: found.brand, audience: found.audience, siteName: found.siteName, host }) : '';
   page.host = host;
 
   if (found?.isProduct && query) {
@@ -519,6 +566,8 @@ async function start() {
     els.page.hidden = false;
     els.queryLabel.textContent = 'Pick searched for';
     els.query.value = query;
+    page.query = query;
+    page.variants = found.variants === true;
     await search(query);
     return;
   }
