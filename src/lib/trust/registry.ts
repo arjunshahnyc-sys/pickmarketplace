@@ -849,7 +849,7 @@ export const REGISTRY: readonly MerchantEntry[] = [
   // "Unverified seller" (lululemon, Gap, H&M, Walgreens, ThriftBooks,
   // SharkNinja...) or as unlabelled marketplaces (Whatnot, Poshmark, StockX).
   // Badge logos are plain wordmarks under public/logos.
-  entry({ id: 'lululemon-us', shipping: P['lululemon-us'], name: 'lululemon', domain: 'lululemon.com', tier: 'brand-direct', aliases: ['lululemon', 'lululemonathletica'], added: REVIEW_2026_09_06(BRAND_DIRECT_REASON) }),
+  entry({ id: 'lululemon-us', shipping: P['lululemon-us'], name: 'lululemon', domain: 'lululemon.com', tier: 'brand-direct', aliases: ['lululemon', 'lululemonathletica'], subdomains: ['shop'], added: REVIEW_2026_09_06(BRAND_DIRECT_REASON) }),
   entry({ id: 'gap-us', name: 'Gap', domain: 'gap.com', tier: 'brand-direct', aliases: ['gap', 'gapfactory'], added: REVIEW_2026_09_06(BRAND_DIRECT_REASON) }),
   entry({ id: 'oldnavy-us', shipping: P['oldnavy-us'], name: 'Old Navy', domain: 'gap.com', tier: 'brand-direct', subdomains: ['oldnavy'], added: REVIEW_2026_09_06(BRAND_DIRECT_REASON) }),
   entry({ id: 'bananarepublic-us', name: 'Banana Republic', domain: 'gap.com', tier: 'brand-direct', subdomains: ['bananarepublic'], added: REVIEW_2026_09_06(BRAND_DIRECT_REASON) }),

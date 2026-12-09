@@ -69,7 +69,7 @@ import { extraItemPhrase, notNewOffers, parseOfferList, type OfferList } from '.
 import { confirmsListing } from './holidayDeal';
 import { stripTrackingParams } from './outbound';
 import { enhanceProductsWithGroupInfo, type EnhancedProduct } from './productGrouping';
-import { getRetailerTrust, type TrustLevel } from './retailerTrust';
+import { collapse, getRetailerTrust, VERIFIED_RETAILERS, type TrustLevel } from './retailerTrust';
 import type { Product } from './types';
 
 export const MAX_EXTENSION_OFFERS = 5;
@@ -102,6 +102,8 @@ export interface ExtensionOffer {
   trustLabel: string;
   /** "Refurbished", "Used", "Condition not stated"...; null for a new unit. */
   condition: string | null;
+  /** True on a verified store's new unit whose price Google's lists did not back (its condition is UNCONFIRMED_LABEL). */
+  unconfirmed?: boolean;
 }
 
 export interface ExtensionTwin extends ExtensionOffer {
@@ -245,6 +247,104 @@ export function notTheItemAlone(query: string, title: string): string | null {
   return siblingModelPhrase(query, title);
 }
 
+// ─── Is the title the searched product at all? ────────────────────────────
+//
+// Added 2026-12-08, after a New Balance "Athletics Crafted Fleece Hoodie"
+// page was told "$28.00 less at Zappos" for a "Sport Essentials Fleece
+// Hoodie", and a men's shoe page was answered with women's listings. Names
+// with a model number ("WH-1000XM5", "880v15") are held to that number by
+// the rules above; clothing and most shoes have none, so their names are
+// held to their words and to who they are made for.
+
+const AUDIENCES: Array<[string, RegExp]> = [
+  ['women', /\b(?:women'?s?|womens|wmns|ladies|ladies')\b/i],
+  ['men', /\b(?:men'?s?|mens)\b/i],
+  ['kids', /\b(?:kids'?|kid's|boys'?|boy's|girls'?|girl's|youth|toddlers?|infants?|juniors?|grade school|little kids?|big kids?)\b/i],
+];
+const UNISEX = /\bunisex\b/i;
+
+/** Who a title says the product is for: any of 'women', 'men', 'kids'. Empty when it does not say, or says unisex. */
+export function audiences(text: string): string[] {
+  const plain = text.replace(/[’‘]/g, "'");
+  if (UNISEX.test(plain)) return [];
+  return AUDIENCES.filter(([, pattern]) => pattern.test(plain)).map(([name]) => name);
+}
+
+/**
+ * Whether a title is for somebody else than the search asked for: the
+ * search names men's, women's or kids', and the title names another of
+ * them and not that one. A title that names nobody passes (most stores'
+ * titles for unisex shoes do not). A search that names nobody takes men's
+ * and women's titles alike, and no title that is for children only.
+ */
+export function otherAudience(query: string, title: string): boolean {
+  const asked = audiences(query);
+  const named = audiences(title);
+  // A search that names nobody is for an adult's product: a title for
+  // children alone is another product at another price. "New Balance 530"
+  // was answered "$75.00 less at Zappos" with the toddler shoe (2026-12-08).
+  if (asked.length === 0) return named.length === 1 && named[0] === 'kids';
+  return named.length > 0 && !named.some((a) => asked.includes(a));
+}
+
+const FILLER_WORDS = new Set([
+  'the', 'a', 'an', 'and', 'or', 'for', 'with', 'of', 'in', 'by', 'to', 's',
+  'men', 'mens', 'women', 'womens', 'wmns', 'kids', 'unisex', 'new',
+]);
+const isModel = (w: string) => /\d/.test(w) && w.length >= 3;
+
+/** The search's words without a leading brand a registered store is named after ("New Balance", "Sony"). */
+function productWords(query: string): string[] {
+  const all = words(query);
+  let brand = 0;
+  for (let n = Math.min(3, all.length - 1); n >= 1; n--) {
+    if (VERIFIED_RETAILERS.has(collapse(all.slice(0, n).join(' ')))) {
+      brand = n;
+      break;
+    }
+  }
+  return all.slice(brand).filter((w) => !FILLER_WORDS.has(w));
+}
+
+/**
+ * Whether a title names the searched product. A search with a model number
+ * is answered by a title carrying it. A search without one (clothing,
+ * "Athletics Crafted Fleece Hoodie") is answered only by a title with
+ * nearly all of its words: one may be missing from a name of four or five
+ * words, and from a shorter one only its last word. The brand is left out of the count,
+ * because small stores often leave it off ("Men's Fresh Foam X 880v15").
+ * Either way the title must not be for another audience.
+ */
+export function namesTheSearch(query: string, title: string): boolean {
+  if (otherAudience(query, title)) return false;
+  const asked = productWords(query);
+  if (asked.length === 0) return true;
+  const named = words(title).join('');
+  const models = asked.filter(isModel);
+  if (models.length > 0) return models.some((w) => named.includes(w));
+  const missing = asked.filter((w) => !named.includes(w));
+  // In a short name every word but the last is the name itself ("Stanley
+  // Quencher Tumbler" is not the "Stanley IceFlow Tumbler"); the last is
+  // often the kind of thing, which stores leave off.
+  if (asked.length <= 3) return missing.length === 0 || (asked.length === 3 && missing.length === 1 && missing[0] === asked[2]);
+  return missing.length <= (asked.length <= 5 ? 1 : Math.floor(asked.length * 0.3));
+}
+
+/**
+ * Whether a title is the searched product by its full name: a search with
+ * no model number and at least three words of its own, every one of them
+ * in the title. Used only when the grouping singled out nothing that names
+ * the search: on "New Balance Men's Athletics Crafted Fleece Hoodie" it
+ * filed the search under the Sport Essentials hoodies and left out the one
+ * row with exactly that title.
+ */
+export function namesTheSearchInFull(query: string, title: string): boolean {
+  const asked = productWords(query);
+  if (asked.length < 3 || asked.some(isModel) || otherAudience(query, title)) return false;
+  const named = words(title).join('');
+  return asked.every((w) => named.includes(w));
+}
+
 /**
  * Whether a lookup's product is the searched one. A lookup answers with
  * another product about one time in three (holidayDeal.ts), and a title
@@ -262,7 +362,7 @@ function aboutTheSearch(query: string, listTitle: string): boolean {
   const askedModels = asked.filter(model);
   if (askedModels.length > 0 && titleWords.some(model) && !askedModels.some((w) => named.includes(w))) return false;
   const found = asked.filter((w) => named.includes(w)).length;
-  return found / asked.length >= 0.6 && siblingModelPhrase(query, listTitle) === null;
+  return found / asked.length >= 0.6 && siblingModelPhrase(query, listTitle) === null && namesTheSearch(query, listTitle);
 }
 
 /** The same search row across two passes over one result set. */
@@ -283,6 +383,7 @@ export function listConfirms(query: string, row: Product, list: OfferList | null
       o.store.trim().toLowerCase() === store &&
       !notNew.some((n) => n.store === o.store && n.price === o.price) &&
       notTheItemAlone(query, o.title) === null &&
+      !otherAudience(query, o.title) &&
       confirmsListing(row.price, row.name, o.price, list.title)
   );
 }
@@ -359,6 +460,7 @@ export function addListed(into: Listed, query: string, source: Product, list: Of
     if (o.details.some((d) => OUT_OF_STOCK.test(d))) continue;
     if (notNew.some((n) => n.store === o.store && n.price === o.price)) continue;
     if (notTheItemAlone(query, o.title) !== null) continue;
+    if (otherAudience(query, o.title)) continue;
     const row: Product = {
       ...source,
       retailer: o.store,
@@ -371,6 +473,15 @@ export function addListed(into: Listed, query: string, source: Product, list: Of
     };
     if (!into.rows.some((r) => rowKey(r) === rowKey(row))) into.rows.push(row);
   }
+}
+
+/** How many verified stores the lists name at a usable price (new, in stock, the item alone). */
+function verifiedStoresListed(listed: Listed): number {
+  const stores = new Set<string>();
+  for (const row of listed.rows) {
+    if (getRetailerTrust(row.retailer, { market: row.sourceMarket, url: row.url }).level === 'verified') stores.add(platformKey(row.retailer));
+  }
+  return stores.size;
 }
 
 /**
@@ -400,15 +511,23 @@ export async function buildConfirmedExtensionCompare(
   const asked = new Set<string>();
   const listed: Listed = { rows: [], stores: new Set() };
   const first = choose(query, results, origin, checkedAt, null);
+  let cheapestConfirmed = false;
   for (const row of first.candidates) {
     if (asked.size >= maxLookups) break;
     const id = row.googleProductId;
     if (!id || asked.has(id)) continue;
+    // Once the cheapest row is what its store charges there is nothing
+    // cheaper to look for. What is left to find is a second store: the
+    // shopper may be standing on the first one's own site (a New Balance
+    // page answered with New Balance alone read "No other trusted store
+    // found" while REI and Zappos sold the shoe, 2026-12-08). So the next
+    // lookup goes to a store no list has named yet.
+    if (cheapestConfirmed && listed.stores.has(platformKey(row.retailer))) continue;
     asked.add(id);
     const list = parseOfferList(await fetcher(id));
     addListed(listed, query, row, list);
-    // The cheapest row is what its store charges: nothing cheaper to look for.
-    if (row === first.candidates[0] && listConfirms(query, row, list)) break;
+    if (row === first.candidates[0] && listConfirms(query, row, list)) cheapestConfirmed = true;
+    if (cheapestConfirmed && verifiedStoresListed(listed) >= 2) break;
   }
   return choose(query, results, origin, checkedAt, listed).compare;
 }
@@ -437,9 +556,9 @@ function choose(
       shared: (j.product.similarTo?.sharedSpecs ?? []).slice(0, 3),
     }));
 
-  const fromSearch = judged.filter(
-    (j) => j.product.inSearchedItem && j.product.matchType !== 'similar' && notTheItemAlone(query, j.offer.title) === null
-  );
+  const itemAlone = (j: Judged) => j.product.matchType !== 'similar' && notTheItemAlone(query, j.offer.title) === null;
+  let fromSearch = judged.filter((j) => j.product.inSearchedItem && itemAlone(j) && namesTheSearch(query, j.offer.title));
+  if (fromSearch.length === 0) fromSearch = judged.filter((j) => itemAlone(j) && namesTheSearchInFull(query, j.offer.title));
   const verifiedNew = (j: Judged) => j.offer.trust === 'verified' && !j.notNew;
   const candidates = fromSearch.filter(verifiedNew).sort(byPrice).map((j) => j.product);
   const fromLists = (listed?.rows ?? []).map((p) => judge(origin, p as EnhancedProduct)).filter((j): j is Judged => j !== null);
@@ -453,7 +572,7 @@ function choose(
       // a-used-unit rule below has nothing to guess at.
       credible = fromLists.filter(verifiedNew).sort(byPrice);
       const unchecked = unlisted.filter(verifiedNew);
-      for (const j of unchecked) j.offer = { ...j.offer, condition: UNCONFIRMED_LABEL };
+      for (const j of unchecked) j.offer = { ...j.offer, condition: UNCONFIRMED_LABEL, unconfirmed: true };
       const floor = credible[0]?.offer.price ?? 0;
       if (unchecked.some((j) => j.offer.price < floor * (1 - UNCHECKED_TOLERANCE))) credible = [];
     } else {
@@ -469,11 +588,16 @@ function choose(
     const best = credible[0] ?? null;
     // New (or unstated) units cheapest first, then units known not to be
     // new: the same order rule the results page applies inside one item.
-    const rest = onePerStore(
+    const others = onePerStore(
       [...sameItem.filter((j) => !j.notNew).sort(byPrice), ...sameItem.filter((j) => j.notNew).sort(byPrice)].filter(
         (j) => j !== best && j.offer.store.toLowerCase().trim() !== best?.offer.store.toLowerCase().trim()
       )
-    ).slice(0, MAX_EXTENSION_OFFERS);
+    );
+    // The list is short, and the popup can only name a verified store as
+    // the alternative. So verified stores' new units take their places
+    // first; five cheaper unverified sellers used to push REI off the end.
+    const trustedFirst = others.filter((j) => verifiedNew(j));
+    const rest = [...trustedFirst, ...others.filter((j) => !verifiedNew(j))].slice(0, MAX_EXTENSION_OFFERS);
     return {
       compare: { ...base, match: 'same-item', best: best?.offer ?? null, offers: rest.map((j) => j.offer), twins },
       candidates,
@@ -482,7 +606,11 @@ function choose(
 
   // Pick could not single out the searched item: verified stores' new
   // listings, in the search's own relevance order, as closest matches.
-  const closest = onePerStore(judged.filter((j) => j.offer.trust === 'verified' && !j.notNew && j.product.matchType !== 'similar')).slice(
+  const closest = onePerStore(
+    judged.filter(
+      (j) => j.offer.trust === 'verified' && !j.notNew && j.product.matchType !== 'similar' && !otherAudience(query, j.offer.title)
+    )
+  ).slice(
     0,
     MAX_EXTENSION_OFFERS
   );

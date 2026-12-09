@@ -8,8 +8,12 @@ import { NextRequest } from 'next/server';
 import {
   buildConfirmedExtensionCompare,
   buildExtensionCompare,
+  audiences,
   listConfirms,
+  namesTheSearch,
+  namesTheSearchInFull,
   notTheItemAlone,
+  otherAudience,
   searchPageUrl,
   siblingModelPhrase,
   UNCONFIRMED_LABEL,
@@ -310,6 +314,71 @@ describe('notTheItemAlone', () => {
   });
 });
 
+describe('namesTheSearch', () => {
+  it('holds a name with no model number to its words', () => {
+    // 2026-12-08: this pair was announced as "$28.00 less at Zappos".
+    const q = 'New Balance Athletics Crafted Fleece Hoodie';
+    expect(namesTheSearch(q, "New Balance Sport Essentials Fleece Hoodie Women's Clothing")).toBe(false);
+    expect(namesTheSearch(q, "New Balance Men's Athletics Crafted Fleece Hoodie - Black")).toBe(true);
+    // One word of four may differ, and the brand may be left off.
+    expect(namesTheSearch(q, 'Athletics Crafted Fleece Hoody')).toBe(true);
+    expect(namesTheSearch('Stanley Quencher Tumbler', 'Stanley IceFlow Tumbler')).toBe(false);
+    expect(namesTheSearch('Stanley Quencher Tumbler', 'Stanley Quencher H2.0 FlowState 40 oz')).toBe(true);
+  });
+
+  it('holds a name with a model number to the number, not to the selling points', () => {
+    const q = 'Sony WH-1000XM6 Wireless Noise Canceling Over-the-Ear Headphones';
+    expect(namesTheSearch(q, 'Sony WH-1000XM6 Noise Cancelling Headphones, Black')).toBe(true);
+    expect(namesTheSearch(q, 'Sony WH-CH720N Wireless Noise Canceling Headphones')).toBe(false);
+    expect(namesTheSearch('New Balance Fresh Foam X 880v15', "Men's Fresh Foam X 880 v15")).toBe(true);
+    expect(namesTheSearch('New Balance 530', 'New Balance Unisex 530 Sneakers')).toBe(true);
+    expect(namesTheSearch('New Balance 530', 'New Balance 574 Core')).toBe(false);
+  });
+
+  it('takes a full-name title only for a name with no model number', () => {
+    const q = "New Balance Men's Athletics Crafted Fleece Hoodie";
+    expect(namesTheSearchInFull(q, "New Balance Men's Athletics Crafted Fleece Hoodie")).toBe(true);
+    expect(namesTheSearchInFull(q, 'New Balance Athletics Crafted Fleece Full Zip men')).toBe(false);
+    expect(namesTheSearchInFull(q, "New Balance Women's Athletics Crafted Fleece Hoodie")).toBe(false);
+    // A model number alone would let an accessory in; the grouping decides those.
+    expect(namesTheSearchInFull('sony wh-1000xm5', 'Sony WH-1000XM5 Replacement Ear Pads')).toBe(false);
+    expect(namesTheSearchInFull('Stanley Quencher', 'Stanley Quencher Lid')).toBe(false);
+  });
+
+  it('answers with the full-name row when the grouping singled out another product', () => {
+    const rows = [
+      listing('Zappos', 41.99, { name: "New Balance Men's Sport Essentials Fleece Hoodie" }),
+      listing('Nordstrom', 45, { name: "New Balance Men's Sport Essentials Fleece Hoodie" }),
+      listing('JD Sports', 44, { name: "New Balance Men's Sport Essentials Fleece Hoodie" }),
+      listing('New Balance', 69.99, { name: "New Balance Men's Athletics Crafted Fleece Hoodie" }),
+    ];
+    const out = buildExtensionCompare("New Balance Men's Athletics Crafted Fleece Hoodie", rows, ORIGIN, NOW);
+    expect(out.match).toBe('same-item');
+    expect(out.best).toMatchObject({ store: 'New Balance', price: 69.99 });
+    expect(out.offers).toEqual([]);
+  });
+
+  it('reads who a title is for', () => {
+    expect(audiences("New Balance Men's 574")).toEqual(['men']);
+    expect(audiences('New Balance Wmns 574 Core')).toEqual(['women']);
+    expect(audiences('Womens New Balance 574')).toEqual(['women']);
+    expect(audiences('New Balance 574 Big Kids')).toEqual(['kids']);
+    expect(audiences('New Balance Unisex 530')).toEqual([]);
+    expect(audiences('Samsung Galaxy Buds3 Pro')).toEqual([]);
+    // "Women" contains "men" and must not count as men's.
+    expect(otherAudience("New Balance Men's 574", "New Balance Women's 574")).toBe(true);
+    expect(otherAudience("New Balance Women's 574", "New Balance Women's 574")).toBe(false);
+    // A title that names nobody, or both, passes; a search that names nobody accepts all.
+    expect(otherAudience("New Balance Men's 574", 'New Balance 574 Core')).toBe(false);
+    expect(otherAudience("New Balance Men's 574", "New Balance 574 Men's / Women's")).toBe(false);
+    expect(otherAudience('New Balance 574', "New Balance Women's 574")).toBe(false);
+    // ...but not a title for children only.
+    expect(otherAudience('New Balance 530', 'New Balance Kids 530 Bungee (Infant/Toddler)')).toBe(true);
+    expect(otherAudience("New Balance Kids' 530", 'New Balance Kids 530 Bungee (Infant/Toddler)')).toBe(false);
+    expect(otherAudience('New Balance 530', "New Balance 530 Men's / Big Kids")).toBe(false);
+  });
+});
+
 describe('the best price is the item alone', () => {
   it('never calls a bundle or a sibling model the best price', () => {
     const out = buildExtensionCompare(
@@ -390,10 +459,64 @@ describe('buildConfirmedExtensionCompare', () => {
     const out = await buildConfirmedExtensionCompare(QUERY, rows, ORIGIN, NOW, fetcher, 1);
     expect(out.best).toMatchObject({ store: 'Best Buy', price: 299.99 });
     // A seller on Walmart's site says nothing about Walmart's own price.
+    // Verified stores come first in the short list, whatever the price.
     expect(out.offers.map((o) => [o.store, o.condition])).toEqual([
-      ['Walmart - OneCall (Authorized Dealer)', 'Condition not stated'],
       ['Walmart', UNCONFIRMED_LABEL],
+      ['Walmart - OneCall (Authorized Dealer)', 'Condition not stated'],
     ]);
+  });
+
+  it('looks for a second store once the cheapest row is confirmed at one store only', async () => {
+    // New Balance Fresh Foam X 880v15 on 2026-12-08: the first list named
+    // New Balance alone, the shopper was on newbalance.com, and the popup
+    // said "No other trusted store found" while REI sold the shoe.
+    const NB = "New Balance Men's Fresh Foam X 880v15";
+    const { asked, fetcher } = fetcherOf({
+      'pid-New Balance-114.99': offerList(NB, [['New Balance', '$114.99']]),
+      'pid-REI-115.73': offerList(NB, [['REI', '$115.73'], ['Zappos', '$121.79']]),
+    });
+    const rows = [row('New Balance', 114.99, { name: NB }), row('REI', 115.73, { name: NB }), row('Zappos', 121.79, { name: NB })];
+    const out = await buildConfirmedExtensionCompare('New Balance Fresh Foam X 880v15', rows, ORIGIN, NOW, fetcher);
+    expect(asked).toEqual(['pid-New Balance-114.99', 'pid-REI-115.73']);
+    expect(out.best).toMatchObject({ store: 'New Balance', price: 114.99, condition: null });
+    expect(out.offers.map((o) => [o.store, o.price, o.condition])).toEqual([
+      ['REI', 115.73, null],
+      ['Zappos', 121.79, null],
+    ]);
+  });
+
+  it('does not spend the second lookup on a store the first list already named', async () => {
+    const { asked, fetcher } = fetcherOf({
+      'pid-Walmart-298': offerList(TITLE, [['Walmart', '$298.00']]),
+      'pid-Target-310': offerList(TITLE, [['Target', '$310.00']]),
+    });
+    const rows = [row('Walmart', 298), row('Walmart', 305), row('Target', 310)];
+    await buildConfirmedExtensionCompare(QUERY, rows, ORIGIN, NOW, fetcher);
+    expect(asked).toEqual(['pid-Walmart-298', 'pid-Target-310']);
+  });
+
+  it('keeps verified stores in the short list when cheaper unverified sellers would fill it', async () => {
+    const NB = "New Balance Men's Fresh Foam X 880v15";
+    const cheapUnknown = ['Relay', 'Editorialist', 'Snagged', 'Sneakers.com', 'Fleet Feet', 'Gazelle Sports'].map((store, i) =>
+      row(store, 88 + i, { name: NB })
+    );
+    const rows = [...cheapUnknown, row('New Balance', 114.99, { name: NB }), row('REI', 115.73, { name: NB })];
+    const out = buildExtensionCompare('New Balance Fresh Foam X 880v15', rows, ORIGIN, NOW);
+    expect(out.offers).toHaveLength(5);
+    expect(out.offers[0]).toMatchObject({ store: 'REI', trust: 'verified' });
+  });
+
+  it('never answers a men\'s search with a women\'s listing, from a row or from a list', async () => {
+    const MEN = "New Balance Men's Sport Essentials Fleece Jogger";
+    const WOMEN = "New Balance Sport Essentials Fleece Joggers Women's Clothing";
+    const { fetcher } = fetcherOf({
+      'pid-Zappos-38.99': offerList(WOMEN, [['Zappos', '$38.99']]),
+      'pid-Nordstrom-64.99': offerList(MEN, [['Nordstrom', '$64.99'], ["Macy's", '$60.00', { title: WOMEN }]]),
+    });
+    const rows = [row('Zappos', 38.99, { name: WOMEN }), row('Nordstrom', 64.99, { name: MEN })];
+    const out = await buildConfirmedExtensionCompare("New Balance Men's Sport Essentials Fleece Jogger", rows, ORIGIN, NOW, fetcher);
+    expect(out.best).toMatchObject({ store: 'Nordstrom', price: 64.99 });
+    expect(out.offers.map((o) => o.store)).toEqual([]);
   });
 
   it('ignores a list about another product', async () => {
