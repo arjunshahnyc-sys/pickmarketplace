@@ -1,5 +1,6 @@
 import { Product, RetailerSearchLink } from "./types";
-import { serperFetch } from "./serperReplay";
+import { replayMode, serperFetch } from "./serperReplay";
+import { getRetailerTrust } from "./retailerTrust";
 
 // Price sources for live search.
 //
@@ -201,6 +202,100 @@ export const FEED_MARKETS = {
 } as const;
 export type FeedMarket = keyof typeof FEED_MARKETS;
 
+// ─── Resale answers ─────────────────────────────────────────────────────
+// Google Shopping answers the same search in two ways, at random. One is
+// stores selling the product new. The other is a resale page: eBay, Mercari
+// and Poshmark sellers, often of other products altogether. On 2026-12-17
+// "Nintendo Switch OLED" came back as Nintendo, GameStop and Best Buy on
+// one call and as 32 resale rows out of 40 ("Nintendo Wii Console Bundle",
+// "Nintendo Gamecube Console") on the next, about every second call. The
+// relevance filter then leaves a handful of marketplace rows and no store
+// Pick trusts, which the site showed as thin results and the extension as
+// "No prices found".
+//
+// Two things are done about it. Every search asks for new items only
+// (`tbs`), which made the resale page rarer (3 answers in 12 against 2 in
+// 3) but did not end it. And an answer that is mostly resale rows and names
+// fewer than three stores Pick trusts is asked for again, twice at most,
+// keeping the answer with the most such stores. Each extra call costs what
+// a search costs (2 credits).
+//
+// The store count matters: some products' ordinary answer is mostly resale
+// rows under a few real stores ("Instant Pot Duo 6 Quart": Williams-Sonoma,
+// Walmart and Target, then 25 resale rows, on every call). Asking again
+// for those bought nothing.
+
+/** One row of Serper's shopping answer, as far as Pick reads it. */
+interface ShoppingRow {
+  title?: string;
+  price?: string;
+  source?: string;
+  imageUrl?: string;
+  thumbnail?: string;
+  rating?: number;
+  ratingCount?: number;
+  link?: string;
+  productId?: unknown;
+}
+
+/** Google's filter for new items only. */
+export const NEW_ITEMS_FILTER = 'mr:1,new:1';
+/** Extra calls after a resale answer, at most. */
+export const MAX_RESALE_RETRIES = 2;
+/** The share of resale rows from which an answer may be asked for again. */
+export const RESALE_ANSWER_SHARE = 0.5;
+/** Answers with fewer rows than this are not judged: a rare product may have three sellers, two of them on eBay. */
+export const RESALE_ANSWER_MIN_ROWS = 8;
+/** An answer naming this many trusted stores for the search is good enough, whatever else is in it. */
+export const RESALE_ANSWER_ENOUGH_STORES = 3;
+/** No further call is started once this much time has gone on the search. */
+const RESALE_RETRY_BUDGET_MS = 4000;
+
+// Second-hand marketplaces, by the name Google gives the seller ("eBay",
+// "eBay - thegodofgaming", "mercari.com"). Stores that also resell
+// (GameStop, StockX) are not on the list: their rows come with both pages.
+const RESALE_SOURCE = /^(?:ebay|mercari|poshmark|whatnot|depop|vinted|thredup|offerup|facebook marketplace)(?:\.com)?(?:\s+-\s|$)/i;
+
+/** Whether a row's seller is a second-hand marketplace or one of its sellers. */
+export function isResaleSource(source: unknown): boolean {
+  return typeof source === 'string' && RESALE_SOURCE.test(source.trim());
+}
+
+/** The share of an answer's rows that come from second-hand marketplaces, 0 to 1. */
+export function resaleShare(rows: unknown): number {
+  if (!Array.isArray(rows) || rows.length === 0) return 0;
+  const resale = rows.filter((row) => row && typeof row === 'object' && isResaleSource((row as { source?: unknown }).source)).length;
+  return resale / rows.length;
+}
+
+/** How many different trusted stores an answer names for the search (rows that pass the relevance filter). */
+export function trustedStoreCount(rows: unknown, query: string, market: FeedMarket = 'us'): number {
+  if (!Array.isArray(rows)) return 0;
+  const country = FEED_MARKETS[market].country;
+  const stores = new Set<string>();
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    const { source, title } = row as { source?: unknown; title?: unknown };
+    if (typeof source !== 'string' || typeof title !== 'string') continue;
+    if (!isRelevantResult(title, query)) continue;
+    if (getRetailerTrust(source, { market: country }).level === 'verified') stores.add(source.trim().toLowerCase());
+  }
+  return stores.size;
+}
+
+/**
+ * Whether an answer is Google's resale page and worth asking for again:
+ * mostly second-hand rows, and too few trusted stores for the search.
+ */
+export function isResaleAnswer(rows: unknown, query: string, market: FeedMarket = 'us'): boolean {
+  return (
+    Array.isArray(rows) &&
+    rows.length >= RESALE_ANSWER_MIN_ROWS &&
+    resaleShare(rows) >= RESALE_ANSWER_SHARE &&
+    trustedStoreCount(rows, query, market) < RESALE_ANSWER_ENOUGH_STORES
+  );
+}
+
 export async function searchGoogleShoppingAPI(
   query: string,
   market: FeedMarket = 'us',
@@ -219,32 +314,61 @@ export async function searchGoogleShoppingAPI(
   }
 
   try {
-    const response = await withTimeout(
-      serperFetch(
-        'shopping',
-        {
-          q: sentQuery,
-          gl: marketInfo.gl,
-          hl: 'en',
-          num: 30, // Increased from 20 to get more results before filtering
-        },
-        apiKey
-      ),
-      8000
-    );
+    const ask = async (): Promise<{ items: unknown[] } | { status: number }> => {
+      const response = await withTimeout(
+        serperFetch(
+          'shopping',
+          {
+            q: sentQuery,
+            gl: marketInfo.gl,
+            hl: 'en',
+            num: 30, // Increased from 20 to get more results before filtering
+            tbs: NEW_ITEMS_FILTER,
+          },
+          apiKey
+        ),
+        8000
+      );
+      // Serper returns auth/quota failures (401/403/429) as JSON bodies that
+      // would otherwise parse cleanly into zero results and look like a
+      // genuine no-match.
+      if (!response.ok) return { status: response.status };
+      const data = await response.json();
+      return { items: Array.isArray(data?.shopping) ? data.shopping : [] };
+    };
 
-    // Serper returns auth/quota failures (401/403/429) as JSON bodies that
-    // would otherwise parse cleanly into zero results and look like a
-    // genuine no-match.
-    if (!response.ok) {
-      console.error(`[Serper] API returned ${response.status}`);
-      return { products, sourceError: `Serper API returned ${response.status}` };
+    const started = Date.now();
+    const first = await ask();
+    if ('status' in first) {
+      console.error(`[Serper] API returned ${first.status}`);
+      return { products, sourceError: `Serper API returned ${first.status}` };
+    }
+    let items = first.items;
+
+    // A saved answer (work on this machine) is the same answer however
+    // often it is asked for, so only a live call is repeated.
+    const live = replayMode() === 'off' || replayMode() === 'refresh';
+    for (let retry = 0; live && retry < MAX_RESALE_RETRIES && isResaleAnswer(items, query, market); retry += 1) {
+      if (Date.now() - started > RESALE_RETRY_BUDGET_MS) break;
+      console.warn(
+        `[Serper] resale answer for "${sentQuery}" (${Math.round(resaleShare(items) * 100)}% resale rows, ${trustedStoreCount(items, query, market)} trusted stores), asking again (${retry + 1}/${MAX_RESALE_RETRIES})`
+      );
+      let again: Awaited<ReturnType<typeof ask>>;
+      try {
+        again = await ask();
+      } catch {
+        // The first answer is still an answer; a failed repeat changes nothing.
+        break;
+      }
+      if ('status' in again) break;
+      // The better answer names more trusted stores; between equals, fewer resale rows.
+      const had = trustedStoreCount(items, query, market);
+      const has = trustedStoreCount(again.items, query, market);
+      if (has > had || (has === had && resaleShare(again.items) < resaleShare(items))) items = again.items;
     }
 
-    const data = await response.json();
-    const items = data?.shopping || [];
-
-    for (const item of items) {
+    for (const item of items as ShoppingRow[]) {
+      if (!item || typeof item !== 'object') continue;
       const name = item.title || "";
       const price = parseFirstPrice(item.price);
       const retailer = item.source || "Google Shopping";
