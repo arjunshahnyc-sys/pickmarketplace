@@ -151,7 +151,9 @@ export function buildQuery({ name, brand = '', audience = '', siteName = '', hos
   words = words.filter((word) => !/^[&+]+$/.test(word)).slice(0, MAX_QUERY_WORDS);
   while (words.length > 1 && TRAILING_CONNECTORS.has(words[words.length - 1].toLowerCase())) words.pop();
 
-  const brandName = tidy(brand);
+  // A brand published with its slogan ("Gymshark | We Do Gym") is the part
+  // before the bar; the whole of it in a search finds nothing.
+  const brandName = tidy(tidy(brand).split(/\s+[|–—]\s+/)[0]);
   if (brandName && brandName.length <= 30 && !collapse(words.join(' ')).includes(collapse(brandName))) {
     words = [...brandName.split(' '), ...words].slice(0, MAX_QUERY_WORDS);
   }
@@ -169,6 +171,20 @@ export function buildQuery({ name, brand = '', audience = '', siteName = '', hos
   while (query.length > MAX_QUERY_CHARS && query.includes(' ')) query = query.slice(0, query.lastIndexOf(' '));
   query = query.slice(0, MAX_QUERY_CHARS).replace(/[\s,;:|/-]+$/, '').trim();
   return query.length >= 2 ? query : '';
+}
+
+const NAMES_A_SIZE = /\bsize:?\s+(?:\d{1,2}(?:\.5)?\b|(?:x{1,3}[\s-]?)?(?:small|medium|large)\b|(?:x{0,3}[sml]|[2-5]xl?)\b|one\s+size\b)/i;
+
+/**
+ * Whether a listing's title is for one size or one audience of something
+ * sold in several ("adidas Women's Samba OG Shoes, Size 7.5, Blue/Indigo").
+ * Its price is that variant's, so the popup names the price and claims no
+ * saving, even when the page itself did not say it has variants (a white
+ * Samba at $100 was told "$52.03 less at DICK'S", 2026-12-17).
+ */
+export function namesOneVariant(title) {
+  const said = String(title ?? '').replace(/[’‘]/g, "'");
+  return NAMES_A_SIZE.test(said) || (NAMES_AUDIENCE.test(said) && !/\bunisex\b/i.test(said));
 }
 
 /** One spelling per search, for the popup's cache key. */

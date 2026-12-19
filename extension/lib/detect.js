@@ -61,7 +61,22 @@ export function detectProduct() {
   };
 
   const host = location.hostname.toLowerCase();
-  const heading = first(['h1']);
+  // A heading built from several elements (Zappos: brand, name and "Men's"
+  // each in its own element) reads "UGGTasman IIMen's" as plain text, and
+  // then shares no word with the product's name. Its pieces are joined
+  // with spaces.
+  const spaced = (el) => {
+    if (!el) return '';
+    const parts = [];
+    try {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) parts.push(walker.currentNode.nodeValue || '');
+    } catch {
+      return text(el);
+    }
+    return clean(parts.join(' '));
+  };
+  const heading = spaced(document.querySelector('h1'));
   const result = {
     isProduct: false,
     source: 'none',
@@ -293,7 +308,13 @@ export function detectProduct() {
       match: /(^|\.)target\.com$/,
       page: /\/p\//,
       name: ['[data-test="product-title"]', 'h1'],
-      price: ['[data-test="product-price"]'],
+      // The second and third are Target's price block as of December 2026,
+      // which no longer carries "product-price".
+      price: [
+        '[data-test="product-price"]',
+        '[data-test="price-cdui-row"] [data-test="text-quill-insert-0"]',
+        '[data-test="price-cdui"] [data-test="text-quill"]',
+      ],
       brand: [],
     },
     {

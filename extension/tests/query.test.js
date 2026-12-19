@@ -8,6 +8,7 @@ import {
   formatUsd,
   hostLabel,
   isDollarPrice,
+  namesOneVariant,
   normalizeQuery,
   parsePrice,
   sameStore,
@@ -342,5 +343,32 @@ describe('verdict', () => {
       host: 'www.bestbuy.com',
     });
     expect(v.top.store).toBe('Costco');
+  });
+});
+
+describe('namesOneVariant', () => {
+  it('sees a size or an audience in a listing title', () => {
+    expect(namesOneVariant("adidas Women's Samba OG Shoes, Size 7.5, Blue/Indigo")).toBe(true);
+    expect(namesOneVariant('H&M Relaxed-fit Half-zip Polo Shirt in Gray at Nordstrom, Size X-Large')).toBe(true);
+    expect(namesOneVariant("UGG Men's Tasman Slipper in Black/amphora at Nordstrom, Size 14")).toBe(true);
+    expect(namesOneVariant('UNIQLO Ultra Light Down Jacket, Brown, Size: XS')).toBe(true);
+    expect(namesOneVariant('adidas Mens Samba OG')).toBe(true);
+  });
+
+  it('leaves titles of one-version products alone', () => {
+    expect(namesOneVariant('Apple AirPods Pro 3 Wireless Earbuds with Active Noise Cancellation')).toBe(false);
+    expect(namesOneVariant('Sony WH-1000XM6 Wireless Noise Canceling Headphones, Black')).toBe(false);
+    expect(namesOneVariant('Ninja 4-Qt Air Fryer AF101')).toBe(false);
+    expect(namesOneVariant('Unisex Ultra Light Down Jacket')).toBe(false);
+    expect(namesOneVariant('Full Size Keyboard with 104 keys')).toBe(false);
+    expect(namesOneVariant(undefined)).toBe(false);
+  });
+});
+
+describe('buildQuery with a brand and its slogan', () => {
+  it('keeps the brand and drops the slogan', () => {
+    expect(buildQuery({ name: 'Cosy Luxe Hoodie', brand: 'Gymshark | We Do Gym', host: 'www.gymshark.com', siteName: 'Gymshark' })).toBe(
+      'Gymshark Cosy Luxe Hoodie'
+    );
   });
 });

@@ -17,7 +17,7 @@
 
 import { PICK_ORIGIN } from './config.js';
 import { detectProduct } from './lib/detect.js';
-import { buildQuery, formatUsd, isDollarPrice, normalizeQuery, parsePrice, sameStore, verdict } from './lib/query.js';
+import { buildQuery, formatUsd, isDollarPrice, namesOneVariant, normalizeQuery, parsePrice, sameStore, verdict } from './lib/query.js';
 
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const CACHE_PREFIX = 'answer:';
@@ -368,7 +368,7 @@ function draw(data, query) {
   els.verdictImage.hidden = !topImage;
   if (!els.verdictImage.hidden) els.verdictImage.src = topImage;
   else els.verdictImage.removeAttribute('src');
-  if (v.kind === 'cheaper' && page.variants) {
+  if (v.kind === 'cheaper' && (page.variants || namesOneVariant(v.top.title))) {
     // Clothes, shoes and anything sold in several colours or sizes: the
     // lower price is real, but Pick cannot tell whether it is for the one
     // on this page (a Chestnut slipper at $129.95 was told "$51.96 less at

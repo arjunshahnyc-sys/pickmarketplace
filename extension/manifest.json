@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Pick: cheapest trusted price",
   "short_name": "Pick",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "On a product page, click Pick to see the cheapest price at a store you can trust, and cheaper lookalikes.",
   "minimum_chrome_version": "102",
   "permissions": ["activeTab", "scripting", "storage"],
