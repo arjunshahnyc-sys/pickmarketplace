@@ -123,6 +123,9 @@ export function stripSiteName(title, siteName = '', host = '') {
 export function buildQuery({ name, brand = '', audience = '', siteName = '', host = '' } = {}) {
   let title = stripSiteName(name, siteName, host)
     .replace(/[™®©]/g, '')
+    // A renewed or used unit is searched for as the product itself: Pick
+    // answers with new units, and the popup says the page's is not one.
+    .replace(NOT_NEW_WORDS, ' ')
     .replace(/[()[\]{}"“”]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -153,7 +156,8 @@ export function buildQuery({ name, brand = '', audience = '', siteName = '', hos
 
   // A brand published with its slogan ("Gymshark | We Do Gym") is the part
   // before the bar; the whole of it in a search finds nothing.
-  const brandName = tidy(tidy(brand).split(/\s+[|–—]\s+/)[0]);
+  // The marks stores print after a brand ("UGG®") are not search words.
+  const brandName = tidy(tidy(String(brand ?? '').replace(/[™®©]/g, '')).split(/\s+[|–—]\s+/)[0]);
   if (brandName && brandName.length <= 30 && !collapse(words.join(' ')).includes(collapse(brandName))) {
     words = [...brandName.split(' '), ...words].slice(0, MAX_QUERY_WORDS);
   }
@@ -171,6 +175,18 @@ export function buildQuery({ name, brand = '', audience = '', siteName = '', hos
   while (query.length > MAX_QUERY_CHARS && query.includes(' ')) query = query.slice(0, query.lastIndexOf(' '));
   query = query.slice(0, MAX_QUERY_CHARS).replace(/[\s,;:|/-]+$/, '').trim();
   return query.length >= 2 ? query : '';
+}
+
+// How stores mark a unit that is not new, in the product's own name:
+// "Sony WH-1000XM5 ... Headphones (Renewed)" on Amazon, "Refurbished
+// Apple iPad", "Open Box", "Pre-Owned". "Used" alone is left out: it is
+// also an ordinary word in names ("used look jeans").
+const NOT_NEW_WORDS = /\(?\b(?:renewed(?:\s+premium)?|(?:certified\s+|manufacturer\s+|factory\s+)?refurbished|restored|pre[\s-]?owned|open[\s-]box)\b\)?/gi;
+
+/** How the page's own name says the unit is not new ("Renewed", "Refurbished"), or null. */
+export function notNewPhrase(name) {
+  const found = String(name ?? '').match(NOT_NEW_WORDS);
+  return found ? tidy(found[0].replace(/[()]/g, '')) : null;
 }
 
 const NAMES_A_SIZE = /\bsize:?\s+(?:\d{1,2}(?:\.5)?\b|(?:x{1,3}[\s-]?)?(?:small|medium|large)\b|(?:x{0,3}[sml]|[2-5]xl?)\b|one\s+size\b)/i;
@@ -248,4 +264,25 @@ export function verdict(result, { pagePrice = null, host = '' } = {}) {
   const saving = Math.round((pagePrice - top.price) * 100) / 100;
   if (saving >= MIN_SAVING_DOLLARS && saving >= pagePrice * MIN_SAVING_SHARE) return { kind: 'cheaper', top, saving };
   return { kind: 'good-price', top, saving: null };
+}
+
+/**
+ * Trusted stores that sell the item but whose price Pick does not have
+ * (the answer's `alsoAt`), without the site the shopper is already on.
+ * Each is a store's own page to open and check: never a price, never a
+ * saving. Anything malformed is dropped.
+ */
+export function storePagesElsewhere(result, host = '') {
+  const pages = Array.isArray(result?.alsoAt) ? result.alsoAt : [];
+  const seen = new Set();
+  return pages.filter((page) => {
+    if (!page || typeof page !== 'object') return false;
+    if (typeof page.store !== 'string' || page.store.trim() === '') return false;
+    if (typeof page.link !== 'string' || !/^https:\/\//i.test(page.link)) return false;
+    if (sameStore(page.store, host)) return false;
+    const key = page.store.trim().toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

@@ -665,6 +665,91 @@ describe('GET /api/extension/compare', () => {
     expect(lookup.calls).toBe(2);
   });
 
+  describe('also sold at', () => {
+    const urls: string[] = [];
+    const shopping = (rows: Array<[string, string]>) =>
+      rows.map(([source, price]) => ({
+        title: 'Sony WH-1000XM5 Wireless Noise Canceling Headphones',
+        source,
+        price,
+        productId: `pid-${source}`,
+        link: 'https://www.google.com/search?ibp=oshop&q=sony',
+        imageUrl: 'https://img.example/x.jpg',
+        rating: 4.7,
+        ratingCount: 900,
+      }));
+    const organic = [
+      { title: 'Sony WH-1000XM5 Wireless Headphones - Best Buy', link: 'https://www.bestbuy.com/product/sony-wh-1000xm5/J7/sku/6505727?srsltid=abc' },
+      { title: 'Sony WH-1000XM5 Wireless Noise Canceling Headphones', link: 'https://www.target.com/p/sony-wh-1000xm5/-/A-86777236' },
+      { title: 'Sony WH-1000XM5 review', link: 'https://www.rtings.com/headphones/reviews/sony/wh-1000xm5-wireless' },
+      { title: "Sony WH-1000XM5 Wireless Headphones - Macy's", link: 'https://www.macys.com/shop/product/sony-wh-1000xm5?ID=14725318' },
+    ];
+    const ROWS: Array<[string, string]> = [['Best Buy', '$329.99'], ['Walmart', '$298.00']];
+    // Google's list of stores backs Walmart alone: one trusted store at a confirmed price.
+    const WALMART_ONLY = offerList('Sony WH-1000XM5 Wireless Noise Canceling Headphones', [['Walmart', '$298.00']]);
+
+    function stub(rows: Array<[string, string]>) {
+      urls.length = 0;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: unknown) => {
+          const url = String(input);
+          urls.push(url);
+          const body = url.endsWith('/search') ? { organic } : { shopping: shopping(rows) };
+          return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+        })
+      );
+    }
+    const webSearches = () => urls.filter((u) => u.endsWith('/search')).length;
+
+    it('looks for trusted stores on the web when the answer names fewer than two, and lists them without a price', async () => {
+      stub(ROWS);
+      lookup.answer = WALMART_ONLY;
+      const body = await (await ask('sony wh-1000xm5')).json();
+      expect(body.best).toMatchObject({ store: 'Walmart', price: 298 });
+      expect(webSearches()).toBe(1);
+      // Best Buy is already in the answer with its (unconfirmed) price.
+      expect(body.offers.map((o: { store: string }) => o.store)).toContain('Best Buy');
+      expect(body.alsoAt).toEqual([
+        { store: 'Target', title: 'Sony WH-1000XM5 Wireless Noise Canceling Headphones', link: 'https://www.target.com/p/sony-wh-1000xm5/-/A-86777236' },
+        { store: "Macy's", title: "Sony WH-1000XM5 Wireless Headphones - Macy's", link: 'https://www.macys.com/shop/product/sony-wh-1000xm5?ID=14725318' },
+      ]);
+    });
+
+    it('asks nothing more when two trusted stores are already confirmed', async () => {
+      stub(ROWS);
+      const body = await (await ask('sony wh-1000xm5')).json();
+      expect(body.alsoAt).toEqual([]);
+      expect(webSearches()).toBe(0);
+    });
+
+    it('pays for the web search once per product', async () => {
+      stub(ROWS);
+      lookup.answer = WALMART_ONLY;
+      await ask('sony wh-1000xm5');
+      await ask('sony wh-1000xm5');
+      expect(webSearches()).toBe(1);
+    });
+
+    it('answers without the list when the web search fails', async () => {
+      stub(ROWS);
+      lookup.answer = WALMART_ONLY;
+      const inner = globalThis.fetch;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: unknown, init?: RequestInit) => {
+          if (String(input).endsWith('/search')) throw new Error('network down');
+          return inner(input as RequestInfo, init);
+        })
+      );
+      const res = await ask('sony wh-1000xm5');
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.best).toMatchObject({ store: 'Walmart' });
+      expect(body.alsoAt).toEqual([]);
+    });
+  });
+
   it('rejects an empty, one-letter or oversized query without searching', async () => {
     for (const q of ['', ' ', 'a', 'x'.repeat(201)]) {
       const res = await ask(q);

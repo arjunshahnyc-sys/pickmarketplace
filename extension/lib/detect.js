@@ -296,6 +296,11 @@ export function detectProduct() {
         '#corePrice_feature_div .a-price',
       ],
       brand: [],
+      // Amazon's colour, size and style pickers. With one, a lower price
+      // elsewhere may be for another option, so no saving is claimed
+      // (an Owala bottle in Denim was told "$10.00 less at Target", which
+      // was another colour of another lid, 2026-12-29).
+      options: ['[id^="inline-twister-row-"]', '#twister [id^="variation_"]'],
     },
     {
       match: /(^|\.)walmart\.com$/,
@@ -335,6 +340,10 @@ export function detectProduct() {
   const onSitePage = Boolean(site && site.page.test(path));
   const sitePrice = onSitePage ? first(site.price) : '';
   const siteName = onSitePage ? first(site.name) : '';
+  // A picker counts when it offers more than one option.
+  const siteOptions =
+    onSitePage &&
+    (site.options || []).some((selector) => [...document.querySelectorAll(selector)].some((row) => row.querySelectorAll('li').length > 1));
 
   if (fromLd) {
     // On the big four, the price on screen wins (it follows the selected
@@ -346,7 +355,7 @@ export function detectProduct() {
       audience: audience(fromLd.name),
       // Clothes and shoes come in colours and sizes whether or not the
       // page's data lists them.
-      variants: fromLd.variants || Boolean(audienceOf(fromLd.name) || audience(fromLd.name)),
+      variants: fromLd.variants || siteOptions || Boolean(audienceOf(fromLd.name) || audience(fromLd.name)),
       priceText: visible ? sitePrice : fromLd.priceText,
       currency: visible ? 'USD' : fromLd.currency,
     });
@@ -381,6 +390,7 @@ export function detectProduct() {
     return done('site', {
       name: siteName,
       brand: first(site.brand),
+      variants: siteOptions,
       priceText: sitePrice,
       currency: sitePrice ? 'USD' : '',
     });

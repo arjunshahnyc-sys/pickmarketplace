@@ -17,12 +17,25 @@
 
 import { PICK_ORIGIN } from './config.js';
 import { detectProduct } from './lib/detect.js';
-import { buildQuery, formatUsd, isDollarPrice, namesOneVariant, normalizeQuery, parsePrice, sameStore, verdict } from './lib/query.js';
+import {
+  buildQuery,
+  formatUsd,
+  isDollarPrice,
+  namesOneVariant,
+  normalizeQuery,
+  notNewPhrase,
+  parsePrice,
+  sameStore,
+  storePagesElsewhere,
+  verdict,
+} from './lib/query.js';
 
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const CACHE_PREFIX = 'answer:';
 const MAX_CACHED = 30;
 const REQUEST_TIMEOUT_MS = 15000;
+/** Pick's page on the Chrome Web Store, where a rating is left. */
+const STORE_REVIEWS_URL = 'https://chromewebstore.google.com/detail/keopadkegodofmiafojbhpnegibkdeog/reviews';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -45,6 +58,7 @@ const els = {
   loading: $('loading'),
   ticker: $('ticker'),
   lead: $('lead'),
+  leadTitle: $('lead-title'),
   leadList: $('lead-list'),
   more: $('more'),
   moreSummary: $('more-summary'),
@@ -56,11 +70,12 @@ const els = {
   foot: $('foot'),
   footNote: $('foot-note'),
   footLink: $('foot-link'),
+  footSay: $('foot-say'),
   openPick: $('open-pick'),
 };
 
 /** What the page told us; filled by start(). */
-const page = { price: null, host: '', query: '', variants: false };
+const page = { price: null, host: '', query: '', variants: false, notNew: null };
 /** Only the newest search may draw. */
 let searchSerial = 0;
 
@@ -338,6 +353,23 @@ function offerRow(offer, extraTag) {
   return li;
 }
 
+/** A trusted store that sells the item, with no price: a page to open and check. */
+function pageRow(page) {
+  const li = document.createElement('li');
+  const link = node('a', 'offer store-page');
+  link.href = safeUrl(page.link);
+  link.target = '_blank';
+  link.rel = 'noopener';
+  const body = node('span', 'offer-body');
+  const storeLine = node('div', 'offer-store');
+  storeLine.append(storeMark(page.store), node('span', 'offer-store-name', page.store), verifiedMark());
+  body.append(storeLine);
+  if (typeof page.title === 'string' && page.title) body.append(node('div', 'offer-title', page.title));
+  link.append(body, node('span', 'offer-check', 'Check price'));
+  li.append(link);
+  return li;
+}
+
 function draw(data, query) {
   clearAnswer();
   setStatus('');
@@ -347,6 +379,14 @@ function draw(data, query) {
   const twins = data.twins.filter(validOffer);
   const answer = { ...data, best, offers };
   const v = verdict(answer, { pagePrice: page.price, host: page.host });
+  // Trusted stores that sell it, without a price (Pick sends these only
+  // when it has fewer than two trusted prices to compare).
+  const elsewhere = storePagesElsewhere(data, page.host);
+  // The rows under the headline name them; the headline counts them.
+  const where = elsewhere.length === 1 ? elsewhere[0]?.store : `${elsewhere.length} trusted stores`;
+  const checkThem = `Pick does not have ${elsewhere.length === 1 ? 'its price' : 'their prices'}. Open ${elsewhere.length === 1 ? 'it' : 'one'} to compare${
+    page.price !== null ? ` with ${formatUsd(page.price)} here` : ''
+  }.`;
   const allUrl = safeUrl(data.searchUrl) ?? searchUrlFor(query);
 
   // Headline.
@@ -383,8 +423,18 @@ function draw(data, query) {
   } else if (v.kind === 'cheaper') {
     els.verdictHead.textContent = `${formatUsd(v.saving)} less at ${v.top.store}`;
     const percent = Math.round((v.saving / page.price) * 100);
-    els.verdictSub.textContent = `${v.top.store} has it for ${formatUsd(v.top.price)}${percent >= 1 ? `, ${percent}% under this page` : ''}.`;
+    els.verdictSub.textContent = `${v.top.store} has it ${page.notNew ? 'new ' : ''}for ${formatUsd(v.top.price)}${percent >= 1 ? `, ${percent}% under this page` : ''}.${
+      page.notNew ? ` This page sells a ${page.notNew.toLowerCase()} unit.` : ''
+    }`;
     drawCompare(page.price, v.top);
+    els.verdictLink.textContent = `See it at ${v.top.store}`;
+    els.verdictLink.hidden = !setLink(els.verdictLink, v.top.link);
+  } else if (v.kind === 'good-price' && page.notNew) {
+    // The page sells a renewed or used unit: costing less than a new one
+    // does not make it a good price. The new price is named, nothing more.
+    els.verdictBadgeText.textContent = 'Cheapest trusted price, new';
+    els.verdictHead.textContent = `${formatUsd(v.top.price)} new at ${v.top.store}`;
+    els.verdictSub.textContent = `This page sells a ${page.notNew.toLowerCase()} unit for ${formatUsd(page.price)}. Pick compares new ones only.`;
     els.verdictLink.textContent = `See it at ${v.top.store}`;
     els.verdictLink.hidden = !setLink(els.verdictLink, v.top.link);
   } else if (v.kind === 'good-price') {
@@ -401,6 +451,9 @@ function draw(data, query) {
     if (v.unconfirmed) {
       els.verdictHead.textContent = `${v.unconfirmed.store} lists it at ${formatUsd(v.unconfirmed.price)}`;
       els.verdictSub.textContent = 'Pick could not confirm that price. Check it on the store before you compare.';
+    } else if (elsewhere.length > 0) {
+      els.verdictHead.textContent = `Also sold at ${where}`;
+      els.verdictSub.textContent = checkThem;
     } else if (v.others > 0) {
       els.verdictHead.textContent = 'No trusted store has it for less';
       els.verdictSub.textContent = `${v.others === 1 ? '1 other seller lists' : `${v.others} other sellers list`} this item, but none is a store Pick can vouch for at a confirmed price.`;
@@ -408,6 +461,11 @@ function draw(data, query) {
       els.verdictHead.textContent = 'No other store found';
       els.verdictSub.textContent = best ? 'Pick found this item only at the store you are on.' : 'Pick found no other store selling this item.';
     }
+  } else if (elsewhere.length > 0) {
+    // No price Pick can stand behind (closest matches only, or nothing in
+    // the shopping search), but trusted stores do sell it.
+    els.verdictHead.textContent = `Sold at ${where}`;
+    els.verdictSub.textContent = checkThem;
   } else if (v.kind === 'closest') {
     els.verdictHead.textContent = 'Pick could not confirm the exact item';
     els.verdictSub.textContent = 'These are the closest matches at trusted stores. Check the name before comparing prices.';
@@ -418,17 +476,24 @@ function draw(data, query) {
 
   // Listings: every listing except the one the headline already shows.
   const listed = [best, ...offers].filter((offer) => offer && offer !== (els.verdictLink.hidden ? null : v.top));
-  // The popup opens on one answer. When the headline could not name a
-  // store (the exact item was not confirmed), the closest match is that
-  // answer; every other listing waits behind the "Show…" line.
-  if (v.kind === 'closest' && listed.length > 0) {
-    els.leadList.append(offerRow(listed.shift(), ''));
-    els.lead.hidden = false;
-  }
-  // The store the headline names sits right under it, with its link.
+  // The popup opens on one answer. With no price to lead with, what leads
+  // is where to look: the store whose price could not be confirmed, then
+  // the trusted stores that sell the item, else the closest match. Every
+  // other listing waits behind the "Show…" line.
+  const cannotName = v.kind === 'no-other-store' || v.kind === 'closest' || v.kind === 'none';
+  els.leadTitle.textContent = 'Closest match';
   if (v.kind === 'no-other-store' && v.unconfirmed && listed.includes(v.unconfirmed)) {
     listed.splice(listed.indexOf(v.unconfirmed), 1);
     els.leadList.append(offerRow(v.unconfirmed, ''));
+    els.leadTitle.textContent = elsewhere.length > 0 ? 'Where to check' : 'Not confirmed';
+    els.lead.hidden = false;
+  }
+  if (cannotName && elsewhere.length > 0) {
+    for (const storePage of elsewhere) els.leadList.append(pageRow(storePage));
+    if (!(v.kind === 'no-other-store' && v.unconfirmed)) els.leadTitle.textContent = 'Trusted stores that sell it';
+    els.lead.hidden = false;
+  } else if (v.kind === 'closest' && listed.length > 0) {
+    els.leadList.append(offerRow(listed.shift(), ''));
     els.lead.hidden = false;
   }
   if (listed.length > 0) {
@@ -437,6 +502,14 @@ function draw(data, query) {
       const here = sameStore(offer.store, page.host) ? 'This site' : '';
       els.offersList.append(offerRow(offer, here));
     }
+    els.offers.hidden = false;
+  }
+  // An answer that did name a price lists them in the fold, after the
+  // stores it has prices for.
+  const foldPages = cannotName ? [] : elsewhere;
+  if (foldPages.length > 0) {
+    if (listed.length === 0) els.offersTitle.textContent = 'Also sold at';
+    for (const storePage of foldPages) els.offersList.append(pageRow(storePage));
     els.offers.hidden = false;
   }
 
@@ -448,13 +521,12 @@ function draw(data, query) {
     els.twins.hidden = false;
   }
 
-  if (listed.length > 0 || twins.length > 0) {
+  const folded = listed.length + foldPages.length;
+  if (folded > 0 || twins.length > 0) {
     const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     const parts = [];
-    if (listed.length > 0) {
-      parts.push(
-        data.match === 'closest' ? count(listed.length, 'more match', 'more matches') : count(listed.length, 'more store', 'more stores')
-      );
+    if (folded > 0) {
+      parts.push(data.match === 'closest' ? count(folded, 'more match', 'more matches') : count(folded, 'more store', 'more stores'));
     }
     if (twins.length > 0) parts.push(count(twins.length, 'cheaper lookalike', 'cheaper lookalikes'));
     els.moreSummary.textContent = `Show ${parts.join(' and ')}`;
@@ -470,6 +542,12 @@ function draw(data, query) {
   // one the shopper picked on the page.
   els.footNote.textContent = `Item prices, before shipping and tax. Colour and size can change the price.${time}`;
   setLink(els.footLink, allUrl);
+  // Where the shopper can answer back. After an answer that named a trusted
+  // price, the store's rating page; after one that could not, Pick's contact
+  // page, so a wrong or missing price reaches Pick.
+  const helped = v.kind === 'cheaper' || v.kind === 'good-price' || v.kind === 'price-only';
+  els.footSay.textContent = helped ? 'Did Pick help? Rate it' : 'Wrong or missing? Tell Pick';
+  els.footSay.hidden = !setLink(els.footSay, helped ? STORE_REVIEWS_URL : `${PICK_ORIGIN}/contact`);
   els.foot.hidden = false;
 }
 
@@ -492,6 +570,7 @@ async function search(rawQuery) {
   if (outcome.error) {
     setStatus(ERROR_TEXT[outcome.error] ?? ERROR_TEXT.unavailable, true);
     els.footNote.textContent = '';
+    els.footSay.hidden = true;
     setLink(els.footLink, searchUrlFor(query));
     els.foot.hidden = false;
     return;
@@ -538,6 +617,7 @@ async function start() {
     if (normalizeQuery(els.query.value) !== normalizeQuery(page.query)) {
       page.price = null;
       page.variants = false;
+      page.notNew = null;
       els.page.hidden = true;
     }
     search(els.query.value);
@@ -568,6 +648,7 @@ async function start() {
     els.query.value = query;
     page.query = query;
     page.variants = found.variants === true;
+    page.notNew = notNewPhrase(name);
     await search(query);
     return;
   }

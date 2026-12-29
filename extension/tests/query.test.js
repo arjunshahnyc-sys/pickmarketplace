@@ -10,8 +10,10 @@ import {
   isDollarPrice,
   namesOneVariant,
   normalizeQuery,
+  notNewPhrase,
   parsePrice,
   sameStore,
+  storePagesElsewhere,
   stripSiteName,
   verdict,
 } from '../lib/query.js';
@@ -370,5 +372,73 @@ describe('buildQuery with a brand and its slogan', () => {
     expect(buildQuery({ name: 'Cosy Luxe Hoodie', brand: 'Gymshark | We Do Gym', host: 'www.gymshark.com', siteName: 'Gymshark' })).toBe(
       'Gymshark Cosy Luxe Hoodie'
     );
+  });
+});
+
+describe('buildQuery with a brand that carries a mark', () => {
+  it('leaves the mark out of the search', () => {
+    // Nordstrom publishes the brand as "UGG®"; the search went out with the mark in it (2026-12-19).
+    expect(buildQuery({ name: "Women's Tasman II Slipper", brand: 'UGG®', host: 'www.nordstrom.com' })).toBe("UGG Women's Tasman II Slipper");
+    expect(buildQuery({ name: 'Flowstate™ Quencher', brand: 'Stanley™' })).toBe('Stanley Flowstate Quencher');
+  });
+});
+
+describe('storePagesElsewhere', () => {
+  const page = (store, link = `https://www.${store.toLowerCase().replace(/[^a-z]/g, '')}.com/p/1`) => ({ store, title: 'UGG Tasman II', link });
+
+  it('lists the trusted stores Pick sent, in order', () => {
+    const out = storePagesElsewhere({ alsoAt: [page('Nordstrom'), page('Zappos')] }, 'www.ugg.com');
+    expect(out.map((p) => p.store)).toEqual(['Nordstrom', 'Zappos']);
+  });
+
+  it('leaves out the store the shopper is on', () => {
+    const out = storePagesElsewhere({ alsoAt: [page('Nordstrom'), page('Zappos')] }, 'www.nordstrom.com');
+    expect(out.map((p) => p.store)).toEqual(['Zappos']);
+  });
+
+  it('is empty for an answer from before Pick sent the list', () => {
+    expect(storePagesElsewhere({ match: 'same-item', offers: [] }, 'www.nordstrom.com')).toEqual([]);
+    expect(storePagesElsewhere(null)).toEqual([]);
+  });
+
+  it('drops anything that is not a store with a secure link, and a store named twice', () => {
+    const out = storePagesElsewhere(
+      {
+        alsoAt: [
+          null,
+          'Nordstrom',
+          { store: '', link: 'https://www.nordstrom.com/s/1' },
+          { store: 'Kohl\'s', link: 'javascript:alert(1)' },
+          { store: 'Macy\'s', link: 'http://www.macys.com/shop/product/1' },
+          page('Zappos'),
+          page('zappos '),
+        ],
+      },
+      ''
+    );
+    expect(out.map((p) => p.store)).toEqual(['Zappos']);
+  });
+});
+
+describe('a page that sells a unit that is not new', () => {
+  it('says how the name marks it', () => {
+    expect(notNewPhrase('Sony WH-1000XM5/B Wireless Industry Leading Noise Canceling Bluetooth Headphones (Renewed)')).toBe('Renewed');
+    expect(notNewPhrase('Refurbished Apple iPad Air 11-inch')).toBe('Refurbished');
+    expect(notNewPhrase('Dyson V8 Cordless Vacuum - Certified Refurbished')).toBe('Certified Refurbished');
+    expect(notNewPhrase('Bose QuietComfort Headphones, Open-Box')).toBe('Open-Box');
+    expect(notNewPhrase('Nintendo Switch OLED Pre-Owned')).toBe('Pre-Owned');
+  });
+
+  it('is null for a new product, and for names that only use the words', () => {
+    expect(notNewPhrase('Sony WH-1000XM5 Wireless Noise Canceling Headphones')).toBeNull();
+    expect(notNewPhrase("Levi's Men's 501 Used Look Jeans")).toBeNull();
+    expect(notNewPhrase('Renew Life Probiotic')).toBeNull();
+    expect(notNewPhrase('')).toBeNull();
+    expect(notNewPhrase(undefined)).toBeNull();
+  });
+
+  it('is searched for as the product itself', () => {
+    expect(buildQuery({ name: 'Sony WH-1000XM5/B Wireless Headphones (Renewed)' })).toBe('Sony WH-1000XM5/B Wireless Headphones');
+    expect(buildQuery({ name: 'Refurbished Apple iPad Air 11-inch', brand: 'Apple' })).toBe('Apple iPad Air 11-inch');
   });
 });

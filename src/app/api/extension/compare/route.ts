@@ -1,11 +1,19 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { bumpStat } from "@/lib/dailyStats";
 import { fetchOfferListJson } from "@/lib/exactOffers";
-import { buildConfirmedExtensionCompare, searchPageUrl, type ExtensionCompare } from "@/lib/extensionCompare";
+import {
+  buildConfirmedExtensionCompare,
+  comparableStores,
+  pricedStores,
+  searchPageUrl,
+  STORES_ENOUGH,
+  type ExtensionCompare,
+} from "@/lib/extensionCompare";
 import { SITE_ORIGIN } from "@/lib/priceWatch";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 import { refreshSearchBudget } from "@/lib/searchBudget";
-import { performLiveSearch } from "@/lib/searchService";
+import { performLiveSearch, type LiveSearchData } from "@/lib/searchService";
+import { findStorePages } from "@/lib/storePages";
 
 // The browser extension's one call (extension/, lib/extensionCompare.ts):
 // the cheapest trusted price for the product on the page the shopper is
@@ -22,6 +30,11 @@ import { performLiveSearch } from "@/lib/searchService";
 // under the same spending guard. The confirmed answer is kept for as long
 // as the search it came from is (same query, same checkedAt), so reopening
 // the popup on one product pays for neither again.
+//
+// When the answer names fewer than two trusted stores at a confirmed
+// price, one web search (1 credit) looks for the product's pages on
+// trusted stores' own sites (lib/storePages.ts). They are listed without a
+// price, as places to check. Kept with the answer, so it is paid for once.
 //
 // No CORS headers on purpose. The extension's popup may call this origin
 // because its manifest names it; an ordinary web page may not.
@@ -55,6 +68,12 @@ function fail(req: NextRequest, q: string, code: ErrorCode, status: number, retr
   return reply({ error: code, searchUrl: q ? searchPageUrl(origin(req), q) : origin(req) }, { status, retryAfter });
 }
 
+async function answerFor(q: string, data: LiveSearchData, site: string): Promise<ExtensionCompare> {
+  const compare = await buildConfirmedExtensionCompare(q, data.results, site, data.checkedAt, fetchOfferListJson);
+  if (comparableStores(compare).length >= STORES_ENOUGH) return compare;
+  return { ...compare, alsoAt: await findStorePages(q, pricedStores(compare)) };
+}
+
 export async function GET(req: NextRequest) {
   // Collapse whitespace so "airpods  pro" and "airpods pro" share one cache
   // entry (each distinct key is a paid search).
@@ -76,7 +95,7 @@ export async function GET(req: NextRequest) {
     let answer = confirmed.get(key);
     if (!answer) {
       if (confirmed.size >= MAX_KEPT_ANSWERS) confirmed.clear();
-      answer = buildConfirmedExtensionCompare(q, data.results, site, data.checkedAt, fetchOfferListJson);
+      answer = answerFor(q, data, site);
       confirmed.set(key, answer);
       answer.catch(() => confirmed.delete(key));
     }

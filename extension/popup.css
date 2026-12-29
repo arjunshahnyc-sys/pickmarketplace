@@ -804,3 +804,16 @@ button:active,
   padding: 4px;
   border-radius: 10px;
 }
+
+/* A trusted store with no price: the row says what to do there instead. */
+.offer-check {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teal-dark);
+  white-space: nowrap;
+}
+
+.offer-check::after {
+  content: " \2192";
+}

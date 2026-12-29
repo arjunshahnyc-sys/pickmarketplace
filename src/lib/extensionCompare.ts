@@ -113,15 +113,46 @@ export interface ExtensionTwin extends ExtensionOffer {
   shared: string[];
 }
 
+/** A registered store's own page for the product, found by a web search: a place to check, with no price. */
+export interface ExtensionStorePage {
+  store: string;
+  title: string;
+  link: string;
+}
+
 export interface ExtensionCompare {
   query: string;
   match: 'same-item' | 'closest' | 'none';
   best: ExtensionOffer | null;
   offers: ExtensionOffer[];
   twins: ExtensionTwin[];
+  /**
+   * Trusted stores that sell the product but whose price Pick does not
+   * have (lib/storePages.ts). Filled only when the answer names fewer than
+   * STORES_ENOUGH trusted stores at a confirmed price. Popups before 2.0.3
+   * do not read it.
+   */
+  alsoAt: ExtensionStorePage[];
   /** The full results on Pick. */
   searchUrl: string;
   checkedAt: string;
+}
+
+/** With this many trusted stores at a confirmed price, the answer needs no "also sold at" list. */
+export const STORES_ENOUGH = 2;
+
+/** The trusted stores an answer names at a price the popup may compare with: verified, new, confirmed. */
+export function comparableStores(compare: Pick<ExtensionCompare, 'match' | 'best' | 'offers'>): string[] {
+  if (compare.match !== 'same-item') return [];
+  const stores = [compare.best, ...compare.offers]
+    .filter((o): o is ExtensionOffer => o !== null && o.trust === 'verified' && !o.condition)
+    .map((o) => o.store);
+  return [...new Set(stores)];
+}
+
+/** Every store an answer shows with a price, whatever its label. */
+export function pricedStores(compare: Pick<ExtensionCompare, 'best' | 'offers'>): string[] {
+  return [compare.best, ...compare.offers].filter((o): o is ExtensionOffer => o !== null).map((o) => o.store);
 }
 
 /** Pick's results for a query, as an absolute link (search lives on the homepage as /?q=). */
@@ -599,7 +630,7 @@ function choose(
     const trustedFirst = others.filter((j) => verifiedNew(j));
     const rest = [...trustedFirst, ...others.filter((j) => !verifiedNew(j))].slice(0, MAX_EXTENSION_OFFERS);
     return {
-      compare: { ...base, match: 'same-item', best: best?.offer ?? null, offers: rest.map((j) => j.offer), twins },
+      compare: { ...base, match: 'same-item', best: best?.offer ?? null, offers: rest.map((j) => j.offer), twins, alsoAt: [] },
       candidates,
     };
   }
@@ -621,6 +652,7 @@ function choose(
       best: null,
       offers: closest.map((j) => j.offer),
       twins,
+      alsoAt: [],
     },
     candidates: [],
   };
