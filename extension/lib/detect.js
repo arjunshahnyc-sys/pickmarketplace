@@ -87,6 +87,17 @@ export function detectProduct() {
       return '';
     }
   };
+  // The site's own icon, for the cart's store line: the big one made for
+  // phone home screens when there is one.
+  const iconOf = () => {
+    const links = [...document.querySelectorAll('link[rel~="icon" i], link[rel="apple-touch-icon" i]')];
+    const best = links.find((l) => /apple-touch-icon/i.test(l.rel)) || links.find((l) => /svg|png/i.test(l.type + l.href)) || links[0];
+    try {
+      return best && best.getAttribute('href') ? new URL(best.getAttribute('href'), location.href).href : '';
+    } catch {
+      return '';
+    }
+  };
   const result = {
     isProduct: false,
     source: 'none',
@@ -101,6 +112,7 @@ export function detectProduct() {
     // For the bag only (lib/bag.js): kept in the browser, never sent to Pick.
     url: location.href,
     image: pictureOf(),
+    icon: iconOf(),
     ready: document.readyState,
     ageMs: Math.round(performance.now()),
   };

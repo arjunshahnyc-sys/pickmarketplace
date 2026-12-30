@@ -2,7 +2,7 @@
 // browser only. Pure functions: no chrome.*, no DOM.
 //
 // A bag is a list of items, newest first. An item's link is its identity:
-//   { link, name, host, price (US dollars, or null), image, qty, addedAt }
+//   { link, name, host, price (US dollars, or null), image, icon, qty, addedAt }
 
 export const MAX_ITEMS = 50;
 export const MAX_QTY = 99;
@@ -34,7 +34,7 @@ const isPrice = (value) => typeof value === 'number' && Number.isFinite(value) &
 const clampQty = (value) => Math.min(MAX_QTY, Math.max(1, Math.round(Number(value)) || 1));
 
 /** An item in good order, or null when it has no usable link or name. */
-export function makeItem({ link, name, price = null, image = '', qty = 1, addedAt = 0 } = {}) {
+export function makeItem({ link, name, price = null, image = '', icon = '', qty = 1, addedAt = 0 } = {}) {
   const href = cleanLink(link);
   const title = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME_CHARS);
   if (!href || !title) return null;
@@ -44,6 +44,8 @@ export function makeItem({ link, name, price = null, image = '', qty = 1, addedA
     host: new URL(href).hostname.toLowerCase().replace(/^www\./, ''),
     price: isPrice(price) ? price : null,
     image: typeof image === 'string' && /^https:\/\//i.test(image) ? image : '',
+    // The store's own site icon, for the cart's store line.
+    icon: typeof icon === 'string' && /^https:\/\//i.test(icon) ? icon : '',
     qty: clampQty(qty),
     addedAt: Number.isFinite(addedAt) ? addedAt : 0,
   };

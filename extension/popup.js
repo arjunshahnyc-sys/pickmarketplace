@@ -78,6 +78,8 @@ const els = {
   bagOpen: $('bag-open'),
   bagCount: $('bag-count'),
   bagTitle: $('bag-title'),
+  bagTitleText: $('bag-title-text'),
+  bagLive: $('bag-live'),
   bagClose: $('bag-close'),
   bagEmpty: $('bag-empty'),
   bagStores: $('bag-stores'),
@@ -258,24 +260,58 @@ function storeChip(store) {
   return chip;
 }
 
+// A logo tile that tries each picture in turn, then gives up to a lettered
+// tile. Logos ship inside the extension (logos/, copied from the site's
+// public/logos), so showing one asks nobody anything.
+function logoTile(sources, name) {
+  const tile = node('span', 'logo');
+  const img = document.createElement('img');
+  img.alt = '';
+  img.referrerPolicy = 'no-referrer';
+  let index = 0;
+  const show = () => {
+    tile.classList.toggle('icon', sources[index].icon === true);
+    img.src = sources[index].src;
+  };
+  img.addEventListener('error', () => {
+    index += 1;
+    if (index < sources.length) show();
+    else tile.replaceWith(storeChip(name));
+  });
+  if (sources.length === 0) return storeChip(name);
+  show();
+  tile.append(img);
+  return tile;
+}
+
 /**
- * The store's logo, from the same files the site shows (pickmarketplace.app
- * /logos, named by the store's letters and digits). A store Pick has no
- * logo for, or a seller on another store's site ("Walmart - OneCall"),
- * gets its lettered tile instead.
+ * The store's logo, named by the store's letters and digits. A logo added
+ * to the site after this version shipped comes from the site. A store Pick
+ * has no logo for, or a seller on another store's site ("Walmart -
+ * OneCall"), gets its lettered tile instead.
  */
 function storeMark(store) {
   const name = String(store).trim();
   const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (!slug || name.includes(' - ')) return storeChip(name);
-  const tile = node('span', 'logo');
-  const img = document.createElement('img');
-  img.alt = '';
-  img.referrerPolicy = 'no-referrer';
-  img.addEventListener('error', () => tile.replaceWith(storeChip(name)));
-  img.src = `${PICK_ORIGIN}/logos/${slug}.svg`;
-  tile.append(img);
-  return tile;
+  return logoTile([{ src: `logos/${slug}.svg` }, { src: `${PICK_ORIGIN}/logos/${slug}.svg` }], name);
+}
+
+/**
+ * The logo for a store in the cart, from its address: "oldnavy.gap.com"
+ * tries Old Navy, then Gap. A store Pick has no logo for shows its own
+ * site icon, from the store itself (never from Pick: the cart is private).
+ */
+function hostMark(item) {
+  const labels = item.host.split('.').slice(0, -1).filter((label) => /^[a-z0-9-]{2,}$/.test(label) && !/^(www\d*|shop|store|m|co|com)$/.test(label));
+  const sources = labels.map((label) => ({ src: `logos/${label.replace(/-/g, '')}.svg` }));
+  if (item.icon) sources.push({ src: item.icon, icon: true });
+  try {
+    sources.push({ src: `${new URL(item.link).origin}/favicon.ico`, icon: true });
+  } catch {
+    // No icon to ask for.
+  }
+  return logoTile(sources, item.host);
 }
 
 function verifiedMark() {
@@ -594,8 +630,8 @@ async function search(rawQuery) {
 
 // ── The bag ──────────────────────────────────────────────────────────────
 // Kept in chrome.storage.local, so it outlasts the browser session. It is
-// never sent anywhere. Store tiles here are lettered, not logos: a logo is
-// fetched from Pick's site, which would tell Pick the stores in the bag.
+// never sent anywhere, so its store logos come from inside the extension
+// or from the store's own site, never from Pick's (see hostMark).
 
 const BAG_KEY = 'bag';
 let bag = [];
@@ -621,7 +657,7 @@ async function saveBag(next) {
     // Not saved, so not shown as saved.
     bag = before;
     drawBag();
-    setStatus('Your bag could not be saved. Try again.', true);
+    setStatus('Your cart could not be saved. Try again.', true);
   }
 }
 
@@ -654,11 +690,12 @@ function bagRow(item) {
     button.addEventListener('click', () => saveBag(setQty(bag, item.link, qty)));
     return button;
   };
-  const remove = node('button', 'quiet', 'Remove');
+  const remove = node('button', 'remove', 'Remove');
   remove.type = 'button';
   remove.setAttribute('aria-label', `Remove ${item.name}`);
   remove.addEventListener('click', () => {
     saveBag(removeItem(bag, item.link));
+    els.bagLive.textContent = `Removed ${item.name}`;
     els.bagTitle.focus();
   });
   tools.append(step('One less', '\u2212', item.qty - 1, item.qty <= 1), node('span', 'qty', String(item.qty)), step('One more', '+', item.qty + 1, false), remove);
@@ -669,13 +706,19 @@ function bagRow(item) {
 
 function drawBag() {
   els.bagCount.textContent = String(countItems(bag));
-  els.bagOpen.setAttribute('aria-label', `Bag, ${countItems(bag)} items`);
+  const things = countItems(bag);
+  const counted = `${things} ${things === 1 ? 'item' : 'items'}`;
+  els.bagCount.toggleAttribute('data-empty', things === 0);
+  els.bagOpen.setAttribute('aria-label', `Your cart, ${counted}`);
+  els.bagOpen.title = 'Your cart';
+  els.bagTitleText.textContent = counted;
+  els.bagTitle.setAttribute('aria-label', `Your cart, ${counted}`);
 
   els.bagAdd.hidden = !pageItem;
   if (pageItem) {
     const added = inBag(bag, pageItem.link);
     const full = !added && bag.length >= MAX_ITEMS;
-    els.bagAdd.textContent = added ? 'In your bag \u2713' : full ? 'Bag is full' : 'Add to bag';
+    els.bagAdd.textContent = added ? 'In your cart \u2713' : full ? 'Cart is full' : 'Add to cart';
     els.bagAdd.classList.toggle('added', added);
     els.bagAdd.disabled = full;
   }
@@ -686,7 +729,7 @@ function drawBag() {
   const groups = groupByStore(bag);
   for (const group of groups) {
     const head = node('div', 'bag-store');
-    head.append(storeChip(group.host), node('h2', 'bag-store-name', group.host));
+    head.append(hostMark(group.items.find((item) => item.icon) ?? group.items[0]), node('h2', 'bag-store-name', group.host));
     if (group.dollars > 0) head.append(node('span', 'bag-store-total', formatUsd(group.dollars)));
     const list = node('ul', 'list');
     for (const item of group.items) list.append(bagRow(item));
@@ -716,12 +759,15 @@ els.bagGo.addEventListener('click', () => openTabs(bag));
 els.bagAdd.addEventListener('click', () => {
   if (!pageItem) return;
   if (inBag(bag, pageItem.link)) showBag(true);
-  else saveBag(addItem(bag, { ...pageItem, addedAt: Date.now() }));
+  else {
+    saveBag(addItem(bag, { ...pageItem, addedAt: Date.now() }));
+    els.bagLive.textContent = 'Added to your cart';
+  }
 });
 
 /** Offers the page for the bag. Any web page with a name will do: a price is not needed. */
 function offerPage(found, name, price) {
-  pageItem = found ? makeItem({ link: found.url, name, price, image: found.image }) : null;
+  pageItem = found ? makeItem({ link: found.url, name, price, image: found.image, icon: found.icon }) : null;
   drawBag();
 }
 

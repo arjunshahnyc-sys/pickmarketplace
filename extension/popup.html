@@ -7,29 +7,34 @@
   </head>
   <body>
     <header class="bar">
-      <img src="icons/icon48.png" alt="" width="24" height="24" />
-      <span class="brand">Pick</span>
-      <a id="open-pick" class="bar-link" target="_blank" rel="noopener">Open Pick</a>
+      <!-- The logo is the way to Pick's site. -->
+      <a id="open-pick" class="brand-link" target="_blank" rel="noopener" aria-label="Pick: open pickmarketplace.app" title="Open pickmarketplace.app">
+        <img src="icons/icon48.png" alt="" width="28" height="28" />
+        <span class="brand">Pick</span>
+      </a>
       <button id="bag-open" class="bag-open" type="button" aria-expanded="false" aria-controls="bag">
-        Bag <span id="bag-count" class="bag-count">0</span>
+        <svg class="cart" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l2.7 12.2a1 1 0 0 0 1 .8h9.1a1 1 0 0 0 1-.8L20.5 7H6" /></svg>
+        <span id="bag-count" class="bag-count">0</span>
       </button>
     </header>
 
     <!-- Products put aside from any site. Takes the popup over while open. -->
     <section id="bag" class="bag" hidden>
       <div class="bag-top">
-        <h1 id="bag-title" tabindex="-1">Your bag</h1>
+        <h1 id="bag-title" tabindex="-1"><svg class="cart" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l2.7 12.2a1 1 0 0 0 1 .8h9.1a1 1 0 0 0 1-.8L20.5 7H6" /></svg><span id="bag-title-text"></span></h1>
         <button id="bag-close" class="quiet" type="button">Back</button>
       </div>
-      <p id="bag-empty" class="bag-empty">Nothing here yet. Open a product on any site, click Pick, then Add to bag.</p>
+      <p id="bag-empty" class="bag-empty">Your cart is empty. Open a product on any site, click Pick, then Add to cart.</p>
       <div id="bag-stores"></div>
       <div id="bag-end" class="bag-end" hidden>
         <p class="bag-total"><span>Items total</span><strong id="bag-total"></strong></p>
         <p id="bag-note" class="bag-note"></p>
         <button id="bag-go" class="bag-go" type="button"></button>
-        <p class="bag-note">You pay at each store. Your bag stays in this browser.</p>
+        <p class="bag-note">You pay at each store. Your cart stays in this browser.</p>
       </div>
     </section>
+
+    <p id="bag-live" class="sr-only" role="status" aria-live="polite"></p>
 
     <main id="main">
       <section id="page" class="page" hidden>
@@ -37,7 +42,7 @@
         <p id="page-name" class="page-name"></p>
         <div class="page-line">
           <p id="page-price" class="page-price"></p>
-          <button id="bag-add" class="bag-add" type="button" hidden>Add to bag</button>
+          <button id="bag-add" class="bag-add" type="button" hidden>Add to cart</button>
         </div>
       </section>
 

@@ -22,6 +22,10 @@ describe('makeItem', () => {
     expect(makeItem({ link: 'https://www.shop.com/x', name: ' A  lamp ' })).toMatchObject({ host: 'shop.com', name: 'A lamp', price: null, qty: 1 });
     for (const price of [0, -1, NaN, '12']) expect(item('https://a.com/', price).price).toBeNull();
   });
+  it('keeps a picture and a site icon only from https', () => {
+    expect(makeItem({ link: 'https://a.com/', name: 'x', image: 'https://a.com/p.jpg', icon: 'https://a.com/i.png' })).toMatchObject({ image: 'https://a.com/p.jpg', icon: 'https://a.com/i.png' });
+    expect(makeItem({ link: 'https://a.com/', name: 'x', image: 'data:x', icon: 'javascript:1' })).toMatchObject({ image: '', icon: '' });
+  });
   it('needs a link and a name', () => {
     expect(makeItem({ link: 'https://a.com/', name: ' ' })).toBeNull();
     expect(makeItem({ link: 'about:blank', name: 'x' })).toBeNull();

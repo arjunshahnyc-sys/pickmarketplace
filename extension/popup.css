@@ -1,8 +1,8 @@
 :root {
-  --teal: #2a9d8f;
-  --teal-dark: #21867a;
+  --teal: #1f7a6f;
+  --teal-dark: #17655c;
   --ink: #1c1c1a;
-  --muted: #6b6b66;
+  --muted: #5c5c57;
   --line: #e5e5e3;
   --paper: #fafaf8;
   --card: #ffffff;
@@ -1014,4 +1014,198 @@ button:active,
 .bag-go {
   padding: 10px 12px;
   border-radius: 10px;
+}
+
+/* ── Readable for everyone (2026-12-30) ─────────────────────────────────────
+   Bigger text, nothing under 13px, colours that pass 4.5 to 1 on small
+   text, bigger things to click, and one filled button per view: the rest
+   are outlined so the price and the next step are what stands out. */
+body {
+  width: 380px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.eyebrow {
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.offer-title,
+.offer-tags,
+.foot,
+.compare-row,
+.badge,
+.bag-note,
+.offer-check,
+.bag-store-total,
+.bag-price.none {
+  font-size: 13px;
+}
+
+.search input {
+  font-size: 15px;
+}
+
+button,
+.button {
+  min-height: 36px;
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+.search input:focus-visible {
+  outline: 3px solid var(--teal-dark);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The header: the logo goes to Pick, the cart opens the cart. */
+.brand-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.brand-link img {
+  display: block;
+}
+
+.bag-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.bag-open:hover {
+  background: none;
+  border-color: var(--teal);
+}
+
+.bag-count {
+  min-width: 22px;
+  margin-left: 0;
+  padding: 0 6px;
+  background: var(--teal);
+  color: #fff;
+  line-height: 22px;
+}
+
+.bag-count[data-empty] {
+  background: none;
+  color: var(--muted);
+}
+
+/* Searching again is a side step, not the next step. */
+#go {
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--teal-dark);
+}
+
+#go:hover {
+  background: none;
+  border-color: var(--teal);
+}
+
+.bag-top h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bag-store-name {
+  font-size: 14px;
+}
+
+/* Store tiles in the cart are plain: the products are what matters there. */
+.bag .chip {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.step {
+  width: 32px;
+  height: 32px;
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.remove {
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+.remove:hover {
+  background: none;
+  color: var(--ink);
+}
+
+.chip {
+  background: hsl(var(--hue) 55% 32%);
+}
+
+.quiet {
+  font-size: 13px;
+}
+
+.bag-name {
+  min-height: 24px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .verified {
+    color: #06211d;
+  }
+  .bag-count {
+    color: #06211d;
+  }
+  .bag-count[data-empty] {
+    color: var(--muted);
+  }
+}
+
+/* A store's own site icon, where Pick has no logo for it: a small square. */
+.logo.icon {
+  width: 24px;
+  padding: 3px;
+}
+
+/* A fixed box for the picture: tall logos (Target's) were cut off. */
+.logo img {
+  width: 36px;
+  height: 16px;
+  max-width: none;
+  max-height: none;
+}
+
+.logo.icon img {
+  width: 18px;
+  height: 18px;
 }
