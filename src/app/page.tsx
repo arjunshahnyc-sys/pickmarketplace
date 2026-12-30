@@ -26,8 +26,7 @@ import type { SearchResponse, Product } from '@/lib/types';
 import Header from '@/components/Header';
 import { TrustedBy } from '@/components/TrustedBy';
 import { HeroHeadline } from '@/components/HeroHeadline';
-import { HolidayGiftLine, HolidaySnow } from '@/components/HolidayTheme';
-import { HolidayDealsBand, HolidayDealsHero, HolidayDealsPill } from '@/components/HolidayDealsFeature';
+import { HolidayDealsHero } from '@/components/HolidayDealsFeature';
 import { GlobalMarketplaceSection } from '@/components/GlobalMarketplaceSection';
 import { ExtensionTeaserSection } from '@/components/ExtensionTeaserSection';
 import ComparisonResult, { type ComparisonResultData } from '@/components/ComparisonResult';
@@ -581,7 +580,6 @@ export default function Home() {
     <div className="relative z-10 texture-bg min-h-screen">
       {/* Header */}
       <Header />
-      <HolidaySnow />
 
       <main id="main-content">
         {/* Hero: the pitch on the left, the proof on the right. The whole
@@ -602,8 +600,6 @@ export default function Home() {
               className={hasSearched ? 'max-w-2xl' : 'lg:col-span-6'}
             >
               {/* Hero Text First on Mobile, Search Second */}
-              {!hasSearched && <HolidayDealsPill />}
-              {!hasSearched && <HolidayGiftLine />}
               <HeroHeadline className={`text-5xl md:text-6xl font-bold tracking-tight leading-[1.08] text-[#14524B] max-w-[16ch] ${hasSearched ? 'hidden md:block' : ''}`}>
                 Find a cheaper product.
               </HeroHeadline>
@@ -651,10 +647,6 @@ export default function Home() {
             )}
           </div>
         </section>
-
-        {/* Holiday Deals: the price check page, featured right under the
-            first fold through January 4 (see HolidayDealsFeature.tsx). */}
-        {!hasSearched && <HolidayDealsBand />}
 
         {/* How Pick makes money: one prominent line, wording tied to
             affiliateLinksEnabled() so it can't drift from what links do */}
