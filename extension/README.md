@@ -6,7 +6,7 @@ This is the second extension. The first (removed 2026-07-31) ran on every Amazon
 
 1. **Nothing happens until the shopper clicks the icon.** No script runs on any page by itself, and no search is made without a click. One click on a product page is one Pick search (2 Serper credits). The answer is kept for 30 minutes, so reopening the popup on the same product costs nothing. A page that is not a product page gets a search box and nothing is asked.
 2. **Pick's server does the choosing.** The popup calls `/api/extension/compare`, which runs the site's own search, grouping, seller trust and condition rules (`src/lib/extensionCompare.ts`). Only a verified store's new listing of the same item can be shown as a saving. Possible-scam sellers and prices flagged as far below verified stores are never shown.
-3. **It asks for as little as Chrome allows.** `activeTab` (read the one tab the shopper clicked it on), `scripting` (to do that reading), `storage` (the 30-minute cache, kept in memory and cleared when the browser closes), and network access to pickmarketplace.app only. Chrome shows no "read your data on all websites" warning.
+3. **It asks for as little as Chrome allows.** `activeTab` (read the one tab the shopper clicked it on), `scripting` (to do that reading), `storage` (the 30-minute answer cache, kept in memory and cleared when the browser closes, and the shopper's bag, kept on their computer until they empty it), and network access to pickmarketplace.app only. Chrome shows no "read your data on all websites" warning.
 
 ## Try it
 
@@ -50,6 +50,10 @@ Checked against live pages on 2026-12-02: Best Buy (published data and price), W
 
 - `npm test` runs the unit tests here and the server's (`src/lib/__tests__/extensionCompare.test.ts`).
 - `node scripts/extension-e2e.mjs` loads the real extension into Chromium, opens sample store pages under the stores' real addresses, and has the popup ask a real local Pick server, which answers from saved search results (no credits). It needs Playwright with its Chromium. `--shots <folder>` also saves popup screenshots.
+
+## The bag
+
+"Add to bag" puts the page the popup was opened on aside, from any site, with or without a price Pick can read (`lib/bag.js`). It keeps the address (without ad tracking), name, dollar price, picture and quantity in `chrome.storage.local`, up to 50 products. Nothing in it is sent to Pick, which is why its store tiles are lettered: logos load from Pick's site. The shopper pays at each store; "Open all" opens every product page in a background tab.
 
 ## Before publishing to the Chrome Web Store
 

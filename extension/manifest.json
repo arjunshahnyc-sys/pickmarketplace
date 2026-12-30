@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Pick: cheapest trusted price",
+  "name": "QuickPick: Find Cheaper Alternatives",
   "short_name": "Pick",
-  "version": "2.0.3",
+  "version": "2.1.0",
   "description": "On a product page, click Pick to see the cheapest price at a store you can trust, and cheaper lookalikes.",
   "minimum_chrome_version": "102",
   "permissions": ["activeTab", "scripting", "storage"],

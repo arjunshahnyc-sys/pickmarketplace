@@ -10,13 +10,35 @@
       <img src="icons/icon48.png" alt="" width="24" height="24" />
       <span class="brand">Pick</span>
       <a id="open-pick" class="bar-link" target="_blank" rel="noopener">Open Pick</a>
+      <button id="bag-open" class="bag-open" type="button" aria-expanded="false" aria-controls="bag">
+        Bag <span id="bag-count" class="bag-count">0</span>
+      </button>
     </header>
 
-    <main>
+    <!-- Products put aside from any site. Takes the popup over while open. -->
+    <section id="bag" class="bag" hidden>
+      <div class="bag-top">
+        <h1 id="bag-title" tabindex="-1">Your bag</h1>
+        <button id="bag-close" class="quiet" type="button">Back</button>
+      </div>
+      <p id="bag-empty" class="bag-empty">Nothing here yet. Open a product on any site, click Pick, then Add to bag.</p>
+      <div id="bag-stores"></div>
+      <div id="bag-end" class="bag-end" hidden>
+        <p class="bag-total"><span>Items total</span><strong id="bag-total"></strong></p>
+        <p id="bag-note" class="bag-note"></p>
+        <button id="bag-go" class="bag-go" type="button"></button>
+        <p class="bag-note">You pay at each store. Your bag stays in this browser.</p>
+      </div>
+    </section>
+
+    <main id="main">
       <section id="page" class="page" hidden>
         <p class="eyebrow">On this page</p>
         <p id="page-name" class="page-name"></p>
-        <p id="page-price" class="page-price"></p>
+        <div class="page-line">
+          <p id="page-price" class="page-price"></p>
+          <button id="bag-add" class="bag-add" type="button" hidden>Add to bag</button>
+        </div>
       </section>
 
       <form id="search" class="search" autocomplete="off">

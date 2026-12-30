@@ -77,6 +77,16 @@ export function detectProduct() {
     return clean(parts.join(' '));
   };
   const heading = spaced(document.querySelector('h1'));
+  // The product's picture as the page names it. Amazon has no meta tag for it.
+  const pictureOf = () => {
+    const shown = document.querySelector('#landingImage');
+    const said = meta('og:image:secure_url', 'og:image', 'twitter:image') || (shown && shown.src) || '';
+    try {
+      return said ? new URL(said, location.href).href : '';
+    } catch {
+      return '';
+    }
+  };
   const result = {
     isProduct: false,
     source: 'none',
@@ -88,6 +98,9 @@ export function detectProduct() {
     variants: false,
     siteName: meta('og:site_name'),
     host,
+    // For the bag only (lib/bag.js): kept in the browser, never sent to Pick.
+    url: location.href,
+    image: pictureOf(),
     ready: document.readyState,
     ageMs: Math.round(performance.now()),
   };
@@ -345,6 +358,30 @@ export function detectProduct() {
     onSitePage &&
     (site.options || []).some((selector) => [...document.querySelectorAll(selector)].some((row) => row.querySelectorAll('li').length > 1));
 
+  // A published price that the page itself shows crossed out, and shows
+  // nowhere else, is the price before a sale: Brooklinen published $69.00
+  // for a towel on sale at $35.19 (2026-12-30). No price is better.
+  const crossedOut = (priceText) => {
+    const amountIn = (value) => {
+      const found = String(value).match(/^[^\d]*(\d[\d,]*(?:\.\d+)?)[^\d]*$/);
+      return found ? Number(found[1].replace(/,/g, '')) : NaN;
+    };
+    const wanted = amountIn(priceText);
+    if (!Number.isFinite(wanted)) return false;
+    let struck = false;
+    for (const el of [...document.querySelectorAll('s, del, strike, [class*="price" i], [class*="price" i] *')].slice(0, 400)) {
+      if (el.textContent.length > 40 || amountIn(clean(el.textContent)) !== wanted || el.getClientRects().length === 0) continue;
+      // Another product's price, on a card further down the page.
+      if (el.closest('a, li, [class*="card" i], [class*="upsell" i], [class*="recommend" i], [class*="carousel" i]')) continue;
+      // The line is drawn by the element, one it sits in, or one inside it.
+      const lined = (node) => /^(S|DEL|STRIKE)$/.test(node.tagName) || getComputedStyle(node).textDecorationLine.includes('line-through');
+      const around = [el, el.parentElement, el.parentElement && el.parentElement.parentElement].filter(Boolean);
+      if (around.some(lined) || [...el.querySelectorAll('*')].some(lined)) struck = true;
+      else return false;
+    }
+    return struck;
+  };
+
   if (fromLd) {
     // On the big four, the price on screen wins (it follows the selected
     // option); currency is then whatever the store shows, which is dollars.
@@ -356,7 +393,7 @@ export function detectProduct() {
       // Clothes and shoes come in colours and sizes whether or not the
       // page's data lists them.
       variants: fromLd.variants || siteOptions || Boolean(audienceOf(fromLd.name) || audience(fromLd.name)),
-      priceText: visible ? sitePrice : fromLd.priceText,
+      priceText: visible ? sitePrice : crossedOut(fromLd.priceText) ? '' : fromLd.priceText,
       currency: visible ? 'USD' : fromLd.currency,
     });
   }

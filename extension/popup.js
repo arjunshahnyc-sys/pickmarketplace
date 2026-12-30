@@ -16,6 +16,7 @@
 // used.
 
 import { PICK_ORIGIN } from './config.js';
+import { addItem, countItems, groupByStore, inBag, makeItem, MAX_ITEMS, readBag, removeItem, setQty, totalOf } from './lib/bag.js';
 import { detectProduct } from './lib/detect.js';
 import {
   buildQuery,
@@ -72,6 +73,19 @@ const els = {
   footLink: $('foot-link'),
   footSay: $('foot-say'),
   openPick: $('open-pick'),
+  main: $('main'),
+  bag: $('bag'),
+  bagOpen: $('bag-open'),
+  bagCount: $('bag-count'),
+  bagTitle: $('bag-title'),
+  bagClose: $('bag-close'),
+  bagEmpty: $('bag-empty'),
+  bagStores: $('bag-stores'),
+  bagEnd: $('bag-end'),
+  bagTotal: $('bag-total'),
+  bagNote: $('bag-note'),
+  bagGo: $('bag-go'),
+  bagAdd: $('bag-add'),
 };
 
 /** What the page told us; filled by start(). */
@@ -578,6 +592,139 @@ async function search(rawQuery) {
   draw(outcome.data, query);
 }
 
+// ── The bag ──────────────────────────────────────────────────────────────
+// Kept in chrome.storage.local, so it outlasts the browser session. It is
+// never sent anywhere. Store tiles here are lettered, not logos: a logo is
+// fetched from Pick's site, which would tell Pick the stores in the bag.
+
+const BAG_KEY = 'bag';
+let bag = [];
+/** The page the popup was opened on, as a bag item; null when it cannot be added. */
+let pageItem = null;
+
+async function loadBag() {
+  try {
+    bag = readBag((await chrome.storage.local.get(BAG_KEY))[BAG_KEY]);
+  } catch {
+    bag = [];
+  }
+  drawBag();
+}
+
+async function saveBag(next) {
+  const before = bag;
+  bag = next;
+  drawBag();
+  try {
+    await chrome.storage.local.set({ [BAG_KEY]: next });
+  } catch {
+    // Not saved, so not shown as saved.
+    bag = before;
+    drawBag();
+    setStatus('Your bag could not be saved. Try again.', true);
+  }
+}
+
+function openTabs(items) {
+  // In the background, so the popup stays open until every page is.
+  for (const item of items) chrome.tabs.create({ url: item.link, active: false });
+}
+
+function bagRow(item) {
+  const li = node('li', 'bag-item');
+  if (item.image) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', () => img.remove());
+    img.src = item.image;
+    li.append(img);
+  }
+  const body = node('div', 'bag-body');
+  const name = node('a', 'bag-name', item.name);
+  name.target = '_blank';
+  name.rel = 'noopener';
+  setLink(name, item.link);
+  const tools = node('div', 'bag-tools');
+  const step = (label, text, qty, disabled) => {
+    const button = node('button', 'step', text);
+    button.type = 'button';
+    button.setAttribute('aria-label', `${label}: ${item.name}`);
+    button.disabled = disabled;
+    button.addEventListener('click', () => saveBag(setQty(bag, item.link, qty)));
+    return button;
+  };
+  const remove = node('button', 'quiet', 'Remove');
+  remove.type = 'button';
+  remove.setAttribute('aria-label', `Remove ${item.name}`);
+  remove.addEventListener('click', () => {
+    saveBag(removeItem(bag, item.link));
+    els.bagTitle.focus();
+  });
+  tools.append(step('One less', '\u2212', item.qty - 1, item.qty <= 1), node('span', 'qty', String(item.qty)), step('One more', '+', item.qty + 1, false), remove);
+  body.append(name, tools);
+  li.append(body, node('span', item.price === null ? 'bag-price none' : 'bag-price', item.price === null ? 'No price' : formatUsd(item.price * item.qty)));
+  return li;
+}
+
+function drawBag() {
+  els.bagCount.textContent = String(countItems(bag));
+  els.bagOpen.setAttribute('aria-label', `Bag, ${countItems(bag)} items`);
+
+  els.bagAdd.hidden = !pageItem;
+  if (pageItem) {
+    const added = inBag(bag, pageItem.link);
+    const full = !added && bag.length >= MAX_ITEMS;
+    els.bagAdd.textContent = added ? 'In your bag \u2713' : full ? 'Bag is full' : 'Add to bag';
+    els.bagAdd.classList.toggle('added', added);
+    els.bagAdd.disabled = full;
+  }
+
+  els.bagEmpty.hidden = bag.length > 0;
+  els.bagEnd.hidden = bag.length === 0;
+  els.bagStores.replaceChildren();
+  const groups = groupByStore(bag);
+  for (const group of groups) {
+    const head = node('div', 'bag-store');
+    head.append(storeChip(group.host), node('h2', 'bag-store-name', group.host));
+    if (group.dollars > 0) head.append(node('span', 'bag-store-total', formatUsd(group.dollars)));
+    const list = node('ul', 'list');
+    for (const item of group.items) list.append(bagRow(item));
+    els.bagStores.append(head, list);
+  }
+  const { dollars, unpriced } = totalOf(bag);
+  els.bagTotal.textContent = dollars > 0 ? formatUsd(dollars) : 'No prices yet';
+  els.bagNote.textContent = `Prices from when you added them, before shipping and tax.${
+    unpriced > 0 ? ` ${unpriced === 1 ? '1 product has' : `${unpriced} products have`} no price and ${unpriced === 1 ? 'is' : 'are'} not counted.` : ''
+  }`;
+  els.bagGo.textContent =
+    bag.length === 1 ? 'Open the product page' : `Open all ${bag.length} product pages`;
+}
+
+function showBag(open) {
+  els.bag.hidden = !open;
+  els.main.hidden = open;
+  document.body.classList.toggle('bag-view', open);
+  els.bagOpen.setAttribute('aria-expanded', String(open));
+  if (open) els.bagTitle.focus();
+  else els.bagOpen.focus();
+}
+
+els.bagOpen.addEventListener('click', () => showBag(els.bag.hidden));
+els.bagClose.addEventListener('click', () => showBag(false));
+els.bagGo.addEventListener('click', () => openTabs(bag));
+els.bagAdd.addEventListener('click', () => {
+  if (!pageItem) return;
+  if (inBag(bag, pageItem.link)) showBag(true);
+  else saveBag(addItem(bag, { ...pageItem, addedAt: Date.now() }));
+});
+
+/** Offers the page for the bag. Any web page with a name will do: a price is not needed. */
+function offerPage(found, name, price) {
+  pageItem = found ? makeItem({ link: found.url, name, price, image: found.image }) : null;
+  drawBag();
+}
+
 // ── Start ────────────────────────────────────────────────────────────────
 
 async function currentTabId() {
@@ -623,6 +770,7 @@ async function start() {
     search(els.query.value);
   });
 
+  await loadBag();
   setStatus('Reading this page…', false, true);
   let found = await readPage();
   // A page that is still drawing itself (stores that build the product in
@@ -644,6 +792,7 @@ async function start() {
     els.pagePrice.textContent =
       page.price !== null ? `${formatUsd(page.price)} on ${host.replace(/^www\./, '')}` : host.replace(/^www\./, '');
     els.page.hidden = false;
+    offerPage(found, name, page.price);
     els.queryLabel.textContent = 'Pick searched for';
     els.query.value = query;
     page.query = query;
@@ -656,6 +805,14 @@ async function start() {
   // Not a product page (or one that cannot be read): nothing is asked, and
   // the box starts empty (a news headline is not a product to search for).
   els.query.value = '';
+  // It can still go in the bag, by its heading and with no price: some
+  // stores publish nothing Pick can read.
+  offerPage(found, name, null);
+  if (pageItem) {
+    els.pageName.textContent = pageItem.name;
+    els.pagePrice.textContent = `No price read on ${pageItem.host}`;
+    els.page.hidden = false;
+  }
   setStatus(
     found
       ? 'This does not look like a product page. Search Pick for any product:'
