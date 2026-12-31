@@ -19,6 +19,20 @@
 //      the searched item takes the top slot, if it is in the same cost
 //      bucket (a complete total never yields the top slot to a partial one).
 // Order within each rule's groups is otherwise untouched.
+//
+// GROUPS WITH HEADINGS (2026-12-30). A shopper who picked "Total cost: Low
+// to High" saw $397.87, $296.79, $402.79, $400.68 and read it as a broken
+// sort: rule 4 had lifted a verified store to the top, rule 3 had swapped
+// new units ahead of refurbished ones, and sellers with no total sat in
+// feed order. Every one of those moves is deliberate, but none was
+// labelled. sectionsForTrust returns the same list as named groups, so the
+// page can put a heading on each, and in the default order the totals
+// inside each group now run strictly low to high:
+//   - the verified store lifted by rule 4 is a one-card group of its own;
+//   - units that are not new form their own group after the new ones of
+//     the same cost bucket (rule 3's purpose, without the swapping);
+//   - sellers Pick cannot total are listed by item price, and say so.
+// orderForTrust is the groups laid end to end.
 
 import { isNotNew, listingCondition } from './condition';
 import { totalResolution } from './landedCost/rank';
@@ -87,14 +101,120 @@ function verifiedOnTop<T extends EnhancedProduct>(list: T[], facts: Map<T, Facts
   return [list[j], ...list.slice(0, j), ...list.slice(j + 1)];
 }
 
-export function orderForTrust<T extends EnhancedProduct>(products: T[], sort: string): T[] {
+export type ResultSectionKey =
+  | 'all'
+  | 'verified-top'
+  | 'total'
+  | 'total-not-new'
+  | 'partial'
+  | 'partial-not-new'
+  | 'no-total'
+  | 'no-total-not-new'
+  | 'far-below'
+  | 'possible-scam';
+
+export interface ResultSection<T> {
+  key: ResultSectionKey;
+  /** The line above the group; null for the one group that needs none. */
+  heading: string | null;
+  /** A second, smaller line: why these are apart, or how they are ordered. */
+  note?: string;
+  products: T[];
+}
+
+const NOT_NEW = 'Refurbished, used or open box';
+
+const SECTION_TEXT: Record<Exclude<ResultSectionKey, 'all'>, { heading: string; note?: string }> = {
+  'verified-top': {
+    heading: 'Lowest total from a verified store',
+    note: 'A new one of what you searched for, from a store Pick has verified.',
+  },
+  total: { heading: 'Estimated total, low to high' },
+  'total-not-new': { heading: `${NOT_NEW}, by estimated total` },
+  partial: {
+    heading: 'Part of the total is unknown',
+    note: 'Ordered by the part Pick could work out. Each card names what is missing.',
+  },
+  'partial-not-new': { heading: `${NOT_NEW}, part of the total unknown` },
+  'no-total': {
+    heading: 'No total estimate',
+    note: 'Pick could not work out shipping, tax or import charges for these sellers. Ordered by item price.',
+  },
+  'no-total-not-new': { heading: `${NOT_NEW}, no total estimate`, note: 'Ordered by item price.' },
+  'far-below': {
+    heading: 'Priced far below verified stores',
+    note: 'Kept apart from the list above whatever the price. Read the warning on each card before you buy.',
+  },
+  'possible-scam': {
+    heading: 'Possible scam',
+    note: 'Kept last whatever the price.',
+  },
+};
+
+/** Item price low to high, when the prices are in one currency; otherwise as given. */
+function byItemPrice<T extends EnhancedProduct>(list: T[]): T[] {
+  const currencies = new Set(list.map((p) => p.currency ?? 'USD'));
+  if (currencies.size > 1) return list;
+  return list
+    .map((product, i) => ({ product, i }))
+    .sort((a, b) => a.product.price - b.product.price || a.i - b.i)
+    .map((x) => x.product);
+}
+
+/**
+ * The results as named groups, in display order; empty groups are left
+ * out. `products` must already be in the chosen sort's order (the page
+ * sorts, then groups).
+ */
+export function sectionsForTrust<T extends EnhancedProduct>(products: T[], sort: string): ResultSection<T>[] {
   const facts = new Map<T, Facts & { scam: boolean }>(products.map((p) => [p, factsOf(p)]));
   const scam = products.filter((p) => facts.get(p)?.scam);
   const bait = products.filter((p) => !facts.get(p)?.scam && p.priceFlag);
   let regular = products.filter((p) => !facts.get(p)?.scam && !p.priceFlag);
 
-  if (DEAL_ORDERS.has(sort)) regular = newUnitsFirst(regular, facts);
-  if (sort === 'total-cost') regular = verifiedOnTop(regular, facts);
+  const sections: ResultSection<T>[] = [];
+  const add = (key: Exclude<ResultSectionKey, 'all'>, list: T[]) => {
+    if (list.length > 0) sections.push({ key, ...SECTION_TEXT[key], products: list });
+  };
 
-  return [...regular, ...bait, ...scam];
+  if (sort === 'total-cost') {
+    const of = (list: T[], bucket: string[], notNew: boolean) =>
+      list.filter((p) => bucket.includes(facts.get(p)?.bucket ?? 'none') && Boolean(facts.get(p)?.notNew) === notNew);
+    const BUCKETS = [['resolved'], ['partial'], ['unavailable', 'none']];
+    // Rule 4 looks at the list as the groups below lay it out: when the
+    // listing that would lead is not a verified store's new unit, the
+    // first verified new listing of the searched item is lifted out.
+    const laidOut = BUCKETS.flatMap((b) => [...of(regular, b, false), ...of(regular, b, true)]);
+    const lifted = verifiedOnTop(laidOut, facts)[0];
+    const top = lifted !== laidOut[0] ? lifted : undefined;
+    const rest = top ? regular.filter((p) => p !== top) : regular;
+    const pick = (bucket: string[], notNew: boolean) => of(rest, bucket, notNew);
+    if (top) add('verified-top', [top]);
+    add('total', pick(['resolved'], false));
+    add('total-not-new', pick(['resolved'], true));
+    add('partial', pick(['partial'], false));
+    add('partial-not-new', pick(['partial'], true));
+    add('no-total', byItemPrice(pick(['unavailable', 'none'], false)));
+    add('no-total-not-new', byItemPrice(pick(['unavailable', 'none'], true)));
+  } else {
+    if (DEAL_ORDERS.has(sort)) regular = newUnitsFirst(regular, facts);
+    if (regular.length > 0) sections.push({ key: 'all', heading: null, products: regular });
+  }
+  add('far-below', bait);
+  add('possible-scam', scam);
+  return sections;
+}
+
+/**
+ * Whether a group's heading is worth showing: always, except on a lone
+ * group that is the plain list ("Estimated total, low to high" over the
+ * only group says nothing the sort menu does not).
+ */
+export function showSectionHeading<T>(section: ResultSection<T>, all: ResultSection<T>[]): boolean {
+  if (!section.heading) return false;
+  return all.length > 1 || section.key !== 'total';
+}
+
+export function orderForTrust<T extends EnhancedProduct>(products: T[], sort: string): T[] {
+  return sectionsForTrust(products, sort).flatMap((section) => section.products);
 }

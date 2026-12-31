@@ -705,3 +705,92 @@ describe('captured live searches', () => {
     ]);
   });
 });
+
+// 2026-12-30, live "sony wh-1000xm6" search: "Lowest price" sat on a
+// $375.35 Target listing beside a cheaper Target listing of what read as
+// the same headphones, and Sony's WF-1000XM6 earbuds joined the WH-1000XM6
+// headphones' cluster and took its chip. Made-up listings below.
+describe('the lowest-price chip is the lowest among comparable listings', () => {
+  const chips = (enhanced: EnhancedProduct[]) => enhanced.filter((p) => p.isLowestInGroup).map((p) => `${p.retailer} ${p.price}`);
+
+  it('a model prefix is part of the model: WF earbuds are not WH headphones', () => {
+    const enhanced = enhance(
+      [
+        listing({ name: 'Acme WH-900XM Wireless Noise Canceling Headphones', price: 378, retailer: 'Best Buy' }),
+        listing({ name: 'Acme WH-900XM Wireless Noise Canceling Headphones', price: 398, retailer: 'Target' }),
+        listing({ name: 'Acme WF-900XM Wireless Noise Canceling Earbuds', price: 328, retailer: 'Best Buy' }),
+      ],
+      undefined,
+      { query: 'acme wh-900xm' }
+    );
+    const earbuds = byName(enhanced, 'Acme WF-900XM Wireless Noise Canceling Earbuds');
+    expect(earbuds.groupId).toBeUndefined();
+    expect(earbuds.inSearchedItem).toBe(false);
+    expect(chips(enhanced)).toEqual(['Best Buy 378']);
+  });
+
+  it('"WH 900XM", "WH-900XM" and "Wh-900xm" are one model', () => {
+    const enhanced = enhance([
+      listing({ name: 'Acme WH-900XM Wireless Headphones', price: 378, retailer: 'Best Buy' }),
+      listing({ name: 'Acme WH 900XM Wireless Headphones', price: 388, retailer: 'Target' }),
+      listing({ name: 'Acme Wh-900xm Wireless Headphones', price: 398, retailer: 'Target' }),
+    ]);
+    expect(new Set(enhanced.map((p) => p.groupId)).size).toBe(1);
+    expect(chips(enhanced)).toEqual(['Best Buy 378']);
+  });
+
+  // Two clusters of the same headphones: the names overlap too little to
+  // join (under 60%), so each has a cheapest listing of its own.
+  const twoClusters = (cheaperPrice: number, cheaper: Partial<Product> = {}) => [
+    listing({ name: 'Acme Wireless Noise Canceling Headphones Studio Series', price: 375.35, retailer: 'Target' }),
+    listing({ name: 'Acme Wireless Noise Canceling Headphones Studio Series', price: 398, retailer: 'Best Buy' }),
+    listing({ name: 'Acme Premium Over Ear Travel Headphones Wireless Noise Canceling Deep Bass', price: cheaperPrice, retailer: 'Target', ...cheaper }),
+    listing({ name: 'Acme Premium Over Ear Travel Headphones Wireless Noise Canceling Deep Bass', price: 410, retailer: 'Best Buy' }),
+  ];
+
+  it('one chip across clusters of the same product: the dearer cluster loses its chip', () => {
+    const enhanced = enhance(twoClusters(279.99));
+    expect(new Set(enhanced.map((p) => p.groupId)).size).toBe(2);
+    expect(chips(enhanced)).toEqual(['Target 279.99']);
+    const loser = enhanced.find((p) => p.price === 375.35)!;
+    expect(loser.groupSavingsAmount).toBeUndefined();
+  });
+
+  it('a cheaper comparable listing with no siblings still removes the chip', () => {
+    const enhanced = enhance([
+      listing({ name: 'Acme Wireless Noise Canceling Headphones Studio Series', price: 375.35, retailer: 'Target' }),
+      listing({ name: 'Acme Wireless Noise Canceling Headphones Studio Series', price: 398, retailer: 'Best Buy' }),
+      listing({ name: 'Acme Premium Over Ear Travel Headphones Wireless Noise Canceling Deep Bass', price: 279.99, retailer: 'Target' }),
+    ]);
+    expect(chips(enhanced)).toEqual([]);
+  });
+
+  it('a cheaper listing that could not hold the chip does not remove it', () => {
+    for (const cheaper of [
+      { name: 'Refurbished Acme Premium Over Ear Travel Headphones Wireless Noise Canceling Deep Bass' },
+      { retailer: 'eBay' }, // a marketplace offer
+      { retailer: 'Store' }, // an unverified store, when the chip is a verified store's
+    ]) {
+      const enhanced = enhance(twoClusters(300, cheaper));
+      expect(chips(enhanced), JSON.stringify(cheaper)).toContain('Target 375.35');
+    }
+  });
+
+  it('another model, another size or an accessory is not comparable', () => {
+    const base = [
+      listing({ name: 'Acme WH-900XM Wireless Noise Canceling Headphones', price: 378, retailer: 'Target' }),
+      listing({ name: 'Acme WH-900XM Wireless Noise Canceling Headphones', price: 398, retailer: 'Best Buy' }),
+    ];
+    for (const name of [
+      'Acme WH-800XM Wireless Noise Canceling Headphones Over Ear',
+      'Acme WH-900XM Wireless Noise Canceling Headphones Carrying Case Over Ear',
+    ]) {
+      const enhanced = enhance([...base, listing({ name, price: 99, retailer: 'Target' })]);
+      expect(chips(enhanced), name).toEqual(['Target 378']);
+    }
+  });
+
+  it('clusters tied at one price keep a single chip', () => {
+    expect(chips(enhance(twoClusters(375.35)))).toHaveLength(1);
+  });
+});

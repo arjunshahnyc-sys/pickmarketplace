@@ -11,6 +11,7 @@ import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { currencySymbol, formatPrice } from '@/lib/formatters';
 import type { TrustLevel } from '@/lib/retailerTrust';
 import type { ItemBase, ItemDetails, ItemOffer } from '@/lib/itemView';
+import { storeButton } from '@/lib/storeLink';
 import { sizeCheckMessage } from './SizeCheckButton';
 
 const TRUST_LABEL: Record<TrustLevel, { text: string; tone: string }> = {
@@ -86,7 +87,10 @@ export default function ItemView({ base, detailsUrl, backQuery }: ItemViewProps)
   const storeUrl = ok?.storeUrl ?? base.storeUrl;
   // The store's own price once the listing is in; until then the search's.
   const price = seller?.price ?? `${currencySymbol(base.currency)}${formatPrice(base.price, base.currency)}`;
-  const goLabel = seller?.host ? `Go to ${seller.host}` : `Go to ${base.retailer}`;
+  // The button names the store's site only once the lookup has found the
+  // listing there; until then, and when it does not, it says what the link
+  // the result carried really is (storeLink.ts).
+  const go = storeButton({ retailer: base.retailer, sellerHost: seller?.host, fallbackKind: base.fallbackKind });
   const sizeResult = details?.size ?? null;
   const sizeLine = base.size && sizeResult ? sizeCheckMessage(sizeResult, base.size.size, base.retailer) : null;
 
@@ -202,9 +206,10 @@ export default function ItemView({ base, detailsUrl, backQuery }: ItemViewProps)
             rel={relFor(base.sponsored)}
             className="mt-6 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-[#2A9D8F] px-8 text-base font-semibold text-white hover:bg-[#21867A] active:scale-[0.99] transition-[background-color,scale] md:w-auto"
           >
-            {goLabel}
+            {go.label}
             <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
           </a>
+          {go.note && !loading && <p className="mt-3 text-xs text-neutral-600">{go.note}</p>}
           <p className="mt-3 text-xs text-neutral-500">
             You buy on {base.retailer}&apos;s site. Pick does not sell anything or handle your payment.
           </p>

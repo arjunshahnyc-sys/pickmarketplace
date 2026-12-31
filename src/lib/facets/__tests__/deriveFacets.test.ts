@@ -179,11 +179,11 @@ describe('deriveFacets on a mixed-store headphones set', () => {
     ];
     const { facets: f, products: p } = deriveFacets(rows, 'headphones');
     const values = group(f, 'feature')!.values.map((v) => v.value);
-    expect(values).toContain('Active Noise Cancelling');
+    expect(values).toContain('Active Noise Canceling');
     expect(values).toContain('Over Ear');
     expect(values).not.toContain('Active Noise');
-    expect(p[0].attributes?.features).toEqual(['Noise Cancelling', 'Active Noise Cancelling']);
-    expect(values).toContain('Noise Cancelling');
+    expect(p[0].attributes?.features).toEqual(['Noise Canceling', 'Active Noise Canceling']);
+    expect(values).toContain('Noise Canceling');
     expect(applyFacets(p, { feature: ['Over Ear'] }).map((x) => x.id)).toEqual(['3', '4']);
   });
 });
@@ -228,5 +228,78 @@ describe('filtering and counting', () => {
 
   it('an empty result set yields no facets and no attributes', () => {
     expect(deriveFacets([], 'anything')).toEqual({ products: [], facets: [] });
+  });
+});
+
+// Seen live on a "sony wh-1000xm6" search (2026-12-30): "Noise Canceling",
+// "Noise Cancelling" and "Noise Canceling Heaphones" were three chips, and
+// "Best Noise" was a fourth. The names below are made up to show each rule.
+describe('feature chips are one spelling of a real feature', () => {
+  const row = (id: string, name: string): Product => ({ id, name, price: 1, image: '', retailer: `Store ${id}`, url: id });
+  const features = (rows: Product[], query = 'acme x100') =>
+    group(deriveFacets(rows, query).facets, 'feature')?.values ?? [];
+  const padding = [row('p1', 'Acme X100 Wired Studio Monitor Headphones'), row('p2', 'Acme X100 Wired Studio Monitor Headphones Case')];
+
+  it('British and American spellings, hyphens and a typo share one chip and one count', () => {
+    const rows = [
+      row('1', 'Acme X100 Noise Canceling Headphones'),
+      row('2', 'Acme X100 Noise Cancelling Headphones'),
+      row('3', 'Acme X100 Noise-Canceling Headphones'),
+      row('4', 'Acme X100 Noise Canceling Heaphones'),
+      ...padding,
+    ];
+    const values = features(rows);
+    expect(values.filter((v) => /cancel/i.test(v.value))).toEqual([{ value: 'Noise Canceling', label: 'Noise Canceling', count: 4 }]);
+    const { products } = deriveFacets(rows, 'acme x100');
+    expect(applyFacets(products, { feature: ['Noise Canceling'] }).map((p) => p.id)).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('a misspelled feature word joins the common spelling', () => {
+    const rows = [
+      row('1', 'Acme X100 Memory Foam Cushions Headphones'),
+      row('2', 'Acme X100 Memory Foam Cushions Headphones'),
+      row('3', 'Acme X100 Memory Foam Cushons Headphones'),
+      row('4', 'Acme X100 Memory Foam Cushons Headphones'),
+      row('5', 'Acme X100 Memory Foam Cushions Headphones'),
+      ...padding,
+    ];
+    const values = features(rows).map((v) => `${v.value} ${v.count}`);
+    expect(values).toContain('Memory Foam Cushions 5');
+    expect(values.some((v) => v.includes('Cushons'))).toBe(false);
+  });
+
+  it('selling words and cut-off phrases are not features', () => {
+    const rows = [
+      row('1', 'Acme X100 Best Noise Canceling Headphones 2 Year Warranty'),
+      row('2', 'Acme X100 Best Noise Canceling Headphones 2 Year Warranty'),
+      row('3', 'Acme X100 Noise Canceling Headphones Power Brick More'),
+      row('4', 'Acme X100 Noise Canceling Headphones Power Brick More'),
+      ...padding,
+    ];
+    const values = features(rows).map((v) => v.value);
+    expect(values).toContain('Noise Canceling');
+    expect(values).toContain('Power Brick');
+    for (const junk of ['Best Noise', 'Best Noise Canceling', 'Year Warranty', 'Power Brick More']) {
+      expect(values).not.toContain(junk);
+    }
+  });
+
+  it('two features side by side are two chips', () => {
+    const rows = [
+      row('1', 'Acme X100 Noise Canceling Over Ear Headphones'),
+      row('2', 'Acme X100 Noise Canceling Over Ear Headphones'),
+      row('3', 'Acme X100 Noise Canceling Headphones'),
+      row('4', 'Acme X100 Over Ear Headphones'),
+      ...padding,
+    ];
+    const values = features(rows).map((v) => v.value);
+    expect(values).toEqual(expect.arrayContaining(['Noise Canceling', 'Over Ear']));
+    expect(values).not.toContain('Noise Canceling Over Ear');
+  });
+
+  it('the searched model code is not offered back as a series', () => {
+    const rows = [row('1', 'Acme WH-900X Headphones Pro'), row('2', 'Acme WH-900X Headphones'), row('3', 'Acme Headphones Lite')];
+    const lines = group(deriveFacets(rows, 'acme wh-900x').facets, 'line')?.values.map((v) => v.value) ?? [];
+    expect(lines.some((v) => /wh-900x/i.test(v))).toBe(false);
   });
 });

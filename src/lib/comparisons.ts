@@ -314,6 +314,23 @@ export function getComparison(slug: string): ComparisonEntry | undefined {
   return COMPARISONS.find((c) => c.slug === slug);
 }
 
+/** A search as typed, reduced to its letters and digits: "Sony WH-1000XM6 " and "sony wh 1000xm6" are one. */
+const searchKey = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * The catalog entry a homepage search is asking about, when the search IS
+ * one of the catalog's products: the entry's own search or its name, give
+ * or take case and punctuation. Deliberately exact. The results page uses
+ * this to show that product's cheaper alternatives (CheaperOnesLikeIt),
+ * and alternatives to the wrong product would be worse than none: "sony
+ * wh-1000xm6 case" or "sony headphones" must match nothing.
+ */
+export function comparisonForQuery(query: string): ComparisonEntry | undefined {
+  const key = searchKey(query);
+  if (!key) return undefined;
+  return COMPARISONS.find((c) => searchKey(c.query) === key || searchKey(c.name) === key);
+}
+
 /** Entries grouped by category, in catalog order. */
 export function comparisonsByCategory(): Array<{ category: ComparisonCategory; label: string; entries: ComparisonEntry[] }> {
   const order: ComparisonCategory[] = [];

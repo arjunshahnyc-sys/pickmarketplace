@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Fragment, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import Footer from '@/components/Footer';
 import { SearchBar } from '@/components/SearchBar';
 import ProductCard from '@/components/ProductCard';
+import CheaperOnesLikeIt from '@/components/CheaperOnesLikeIt';
 import { ProductGridSkeleton } from '@/components/ProductCardSkeleton';
 import { RESULTS_GRID_BESIDE_FILTERS_CLASS, RESULTS_GRID_CLASS } from '@/lib/cardLayout';
 import FacetChips from '@/components/FacetChips';
@@ -32,7 +33,7 @@ import { QuickPickNotice, QuickPickSection } from '@/components/QuickPickHero';
 import ComparisonResult, { type ComparisonResultData } from '@/components/ComparisonResult';
 import { enhanceProductsWithGroupInfo } from '@/lib/productGrouping';
 import { sortProducts } from '@/lib/sortResults';
-import { orderForTrust } from '@/lib/trustOrder';
+import { sectionsForTrust, showSectionHeading } from '@/lib/trustOrder';
 import { landedCostEnabled } from '@/lib/flags';
 import { orderByLandedCost, withLandedCosts } from '@/lib/landedCost/enrich';
 import { useFxProvider } from '@/lib/landedCost/useFxProvider';
@@ -390,7 +391,7 @@ export default function Home() {
   // Filter and sort results. Memoized so the (fairly heavy) group-enhance
   // pass doesn't rerun — and the grid doesn't get new object identities —
   // on unrelated re-renders like compare-mode selection.
-  const filteredResults = useMemo(() => {
+  const resultSections = useMemo(() => {
     // Listings the automatic size check found to be another size are gone
     // before anything else looks at the set.
     let filtered = results.filter((p: Product) => sizeVerdicts[p.id ?? '']?.status !== 'other-size');
@@ -443,8 +444,12 @@ export default function Home() {
     // Then the trust rules (lib/trustOrder.ts): Possible scam and bait
     // never lead, new units come before units that are not new, and a
     // verified store's listing of the searched item takes the top slot.
-    return orderForTrust(enhanceProductsWithGroupInfo(filtered, results, { query }), sortBy);
+    // They come back as named groups, so the grid can put a heading on
+    // each one and the order inside it reads as the sort the shopper chose.
+    return sectionsForTrust(enhanceProductsWithGroupInfo(filtered, results, { query }), sortBy);
   }, [results, query, sortBy, showOnSaleOnly, showVerifiedOnly, selectedFacets, destination, fxProvider, sizeVerdicts]);
+  /** The same results as one list, in display order. */
+  const filteredResults = useMemo(() => resultSections.flatMap((section) => section.products), [resultSections]);
 
   // The automatic size check: once per size search, the first cards as the
   // shopper sees them (default order), in parallel. Answers the lookup
@@ -611,7 +616,7 @@ export default function Home() {
 
               {/* Search Bar */}
               <div className={hasSearched ? 'md:mt-8' : 'mt-6'}>
-                <SearchBar onSearch={handleSearch} isLoading={isLoading} />
+                <SearchBar onSearch={handleSearch} isLoading={isLoading} value={hasSearched ? query : ''} />
               </div>
 
               {/* Quick search hints */}
@@ -733,6 +738,11 @@ export default function Home() {
                   <SizePicker kind={sizeKind} size={activeSize} onChange={handleSizeChange} className="mb-5 lg:hidden" note={sizeNote} />
                 )}
 
+                {/* Cheaper products of other brands, for a search that
+                    names a catalog product; nothing otherwise. Keyed by the
+                    search so a new one starts clean. */}
+                <CheaperOnesLikeIt key={query} query={query} />
+
                 {/* Search Section with Filters */}
                 <SearchSection
                   resultsCount={filteredResults.length}
@@ -820,25 +830,43 @@ export default function Home() {
                       cards that came back after a filter was switched off
                       mounted hidden and stayed hidden. */}
                   <div className={hasFilterColumn ? RESULTS_GRID_BESIDE_FILTERS_CLASS : RESULTS_GRID_CLASS}>
-                    {filteredResults.map((product, i) => (
-                      // flex so the card stretches to the row height (equal
-                      // card heights across a row; the card is h-full).
-                      <div
-                        key={product.id || i}
-                        className="flex card-in"
-                        style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}
-                      >
-                        <ProductCard
-                          product={product}
-                          isSelected={compare.isSelected(product)}
-                          onSelect={compare.toggle}
-                          fxPending={fxStatus === 'loading'}
-                          destinationCountry={destination.country}
-                          sizeResult={sizeVerdicts[product.id ?? '']}
-                          dealResult={dealVerdicts[product.id ?? '']}
-                        />
-                      </div>
-                    ))}
+                    {resultSections.map((section, s) => {
+                      // Cards are numbered across the groups, so the entry
+                      // stagger and the fallback keys run on as one list.
+                      const before = resultSections.slice(0, s).reduce((n, x) => n + x.products.length, 0);
+                      return (
+                        <Fragment key={section.key}>
+                          {showSectionHeading(section, resultSections) && (
+                            <div className={`col-span-full ${s > 0 ? 'mt-4 border-t border-black/10 pt-5' : ''}`}>
+                              <h2 className="text-base font-semibold text-neutral-900">{section.heading}</h2>
+                              {section.note && <p className="mt-1 text-sm text-neutral-600">{section.note}</p>}
+                            </div>
+                          )}
+                          {section.products.map((product, k) => {
+                            const i = before + k;
+                            return (
+                              // flex so the card stretches to the row height (equal
+                              // card heights across a row; the card is h-full).
+                              <div
+                                key={product.id || i}
+                                className="flex card-in"
+                                style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}
+                              >
+                                <ProductCard
+                                  product={product}
+                                  isSelected={compare.isSelected(product)}
+                                  onSelect={compare.toggle}
+                                  fxPending={fxStatus === 'loading'}
+                                  destinationCountry={destination.country}
+                                  sizeResult={sizeVerdicts[product.id ?? '']}
+                                  dealResult={dealVerdicts[product.id ?? '']}
+                                />
+                              </div>
+                            );
+                          })}
+                        </Fragment>
+                      );
+                    })}
                   </div>
                 </ErrorBoundary>
 

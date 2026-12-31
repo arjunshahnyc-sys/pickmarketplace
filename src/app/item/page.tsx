@@ -7,6 +7,7 @@ import { isAffiliateUrl, toAffiliateUrl } from '@/lib/affiliate';
 import { buildClickUrl, verifyItemParams } from '@/lib/outbound';
 import { getRetailerTrust } from '@/lib/retailerTrust';
 import type { ItemBase } from '@/lib/itemView';
+import { storeLinkKind } from '@/lib/storeLink';
 import type { Product } from '@/lib/types';
 
 // Pick's own page for one search result: the shopper lands here from a
@@ -67,6 +68,7 @@ export default async function ItemPage({ searchParams }: { searchParams: SearchP
     currency: params.currency,
     image: params.image,
     storeUrl: clickUrl ?? tagged,
+    fallbackKind: storeLinkKind(params.fallback),
     sponsored: isAffiliateUrl(tagged),
     trust: getRetailerTrust(params.retailer, { market: params.market }).level,
     ...(params.kind && params.size ? { size: { kind: params.kind, size: params.size } } : {}),

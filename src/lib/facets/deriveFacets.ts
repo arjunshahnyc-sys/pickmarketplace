@@ -59,6 +59,46 @@ const STOP_WORDS = new Set([
   'wireless', 'bluetooth', 'portable', 'premium',
 ]);
 
+// Words that sell rather than describe ("Best Noise Canceling", "Power
+// Brick & More") or that are what is left of a phrase once its number is
+// gone ("2 Year Warranty"). They end a phrase, so "Best Noise" is never a
+// chip and "Best Noise Canceling" counts as "Noise Canceling".
+const FILLER_WORDS = new Set([
+  'best', 'more', 'top', 'great', 'good', 'latest', 'exclusive', 'includes', 'included',
+  'including', 'plus', 'extra', 'ultimate', 'amazing', 'year', 'years', 'month', 'months',
+]);
+
+// One spelling per feature word, so "Noise Cancelling" and "Noise Canceling"
+// are one chip. (productGrouping.ts has its own, wider map for deciding
+// whether two names are one product; this one only tidies chip labels.)
+const FEATURE_SPELLINGS = new Map<string, string>([
+  ['cancelling', 'canceling'], ['cancellation', 'canceling'], ['cancelation', 'canceling'],
+  ['colour', 'color'], ['grey', 'gray'], ['fibre', 'fiber'], ['aluminium', 'aluminum'],
+  ['moisturising', 'moisturizing'], ['moisturiser', 'moisturizer'],
+]);
+
+/** True when the two words are one edit apart (a dropped, added or swapped letter). */
+function oneEditApart(a: string, b: string): boolean {
+  if (a === b) return false;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  let j = 0;
+  while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  return Math.max(a.length, b.length) - i - j <= 1;
+}
+
+/** Long enough that one wrong letter is a typo and not another word. */
+const TYPO_MIN_LENGTH = 7;
+const LONG_TYPE_WORDS = [...TYPE_WORDS].filter((w) => w.length >= TYPO_MIN_LENGTH - 1);
+
+/** "Heaphones" is "headphones": a misspelled product-type word ends a phrase like the real one. */
+function isMisspelledTypeWord(low: string): boolean {
+  return low.length >= TYPO_MIN_LENGTH - 1 && LONG_TYPE_WORDS.some((w) => oneEditApart(low, w));
+}
+
+const titleCase = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
 /** The query minus price and quality modifiers, as scrapers.ts strips them. */
 function coreQueryTokens(query: string): Set<string> {
   const stripped = query
@@ -67,6 +107,9 @@ function coreQueryTokens(query: string): Set<string> {
     .replace(/\$\d+(?:\.\d+)?/g, ' ')
     .replace(/\b(?:cheap|cheapest|best rated|top rated|on sale|deals?|discount(?:ed)?|for students?)\b/g, ' ');
   const out = new Set<string>();
+  // The whole word as typed too, so a searched model code ("wh-1000xm6")
+  // is not offered back as a Series chip.
+  for (const whole of stripped.split(/\s+/).filter((w) => w.length > 1)) out.add(whole);
   for (const t of stripped.split(/[^a-z0-9]+/).filter((w) => w.length > 1)) {
     out.add(t);
     // singular / plural variants so "balls" also excludes "ball"
@@ -124,8 +167,32 @@ function lineCandidates(name: string, exclude: Set<string>): Candidate[] {
   const tokens = tokenize(name);
   const usable = tokens.map((t) => {
     const low = t.toLowerCase();
-    return { t, low, ok: !exclude.has(low) && !STOP_WORDS.has(low) && !TYPE_WORDS.has(low) };
+    return {
+      t,
+      low,
+      ok: !exclude.has(low) && !STOP_WORDS.has(low) && !TYPE_WORDS.has(low) && !FILLER_WORDS.has(low),
+    };
   });
+  // Feature phrases read hyphenated words as their parts ("Noise-Canceling"
+  // is "Noise Canceling", "Over-Ear" is "Over Ear") and count each word
+  // under one spelling. Series codes above keep their hyphens.
+  const words = tokens
+    .flatMap((t) => (/^[A-Za-z]+(?:-[A-Za-z]+)+$/.test(t) ? t.split('-') : [t]))
+    .filter((t) => t.length >= 2)
+    .map((t) => {
+      const raw = t.toLowerCase();
+      const low = FEATURE_SPELLINGS.get(raw) ?? raw;
+      return {
+        t,
+        low,
+        ok:
+          !exclude.has(raw) &&
+          !STOP_WORDS.has(raw) &&
+          !TYPE_WORDS.has(raw) &&
+          !FILLER_WORDS.has(raw) &&
+          !isMisspelledTypeWord(raw),
+      };
+    });
   const out: Candidate[] = [];
   const seen = new Set<string>();
   const push = (kind: Candidate['kind'], keys: string[], label: string) => {
@@ -149,18 +216,19 @@ function lineCandidates(name: string, exclude: Set<string>): Candidate[] {
   // that only ever appears inside a longer kept phrase, so the chips are
   // the longest phrases that actually recur.
   let i = 0;
-  while (i < usable.length) {
-    if (!usable[i].ok || !isCapitalized(usable[i].t)) {
+  while (i < words.length) {
+    if (!words[i].ok || !isCapitalized(words[i].t)) {
       i++;
       continue;
     }
     let j = i;
-    while (j < usable.length && usable[j].ok && isCapitalized(usable[j].t)) j++;
-    const run = usable.slice(i, j);
+    while (j < words.length && words[j].ok && isCapitalized(words[j].t)) j++;
+    const run = words.slice(i, j);
     for (let len = 2; len <= Math.min(4, run.length); len++) {
       for (let k = 0; k + len <= run.length; k++) {
         const part = run.slice(k, k + len);
-        push('feature', part.map((u) => u.low), part.map((u) => u.t).join(' '));
+        // The label is the one spelling too, never whichever listing came first.
+        push('feature', part.map((u) => u.low), part.map((u) => titleCase(u.low)).join(' '));
       }
     }
     i = j;
@@ -219,6 +287,19 @@ export function deriveFacets<T extends Product>(products: T[], query: string): D
     let kept = [...count.entries()]
       .map(([k, v]) => ({ key: k, ...v }))
       .filter((v) => v.count >= 2 && v.count <= ceiling);
+    // A phrase one typo away from a more common one ("Noise Cancelng")
+    // is that phrase misspelled, not a second feature.
+    if (kind === 'feature') {
+      const sameButForTypos = (a: string[], b: string[]) =>
+        a.length === b.length &&
+        a.some((w, i) => w !== b[i]) &&
+        a.every((w, i) => w === b[i] || (Math.min(w.length, b[i].length) >= TYPO_MIN_LENGTH && oneEditApart(w, b[i])));
+      for (const v of kept) {
+        const better = kept.find((w) => w !== v && w.count >= v.count && sameButForTypos(v.keys, w.keys));
+        if (better) typoOf.set(v.key, better.key);
+      }
+      kept = kept.filter((v) => !typoOf.has(v.key));
+    }
     // A phrase that only ever appears inside a longer kept phrase is the
     // same chip twice: keep "Pro V1", drop "V1"; keep "Active Noise
     // Cancelling", drop "Active Noise".
@@ -228,9 +309,24 @@ export function deriveFacets<T extends Product>(products: T[], query: string): D
     kept = kept.filter(
       (v) => !kept.some((w) => contains(w.keys, v.keys) && w.count >= v.count)
     );
+    if (kind === 'feature') {
+      // Runs after the rule above, so the fragments of a glued phrase
+      // ("Canceling Over Ear") have already gone with it.
+      // Two features that happen to sit side by side in some titles
+      // ("Noise Canceling Over Ear") are two chips, not a third one.
+      const countOf = (keys: string[]) => count.get(keys.join(' '))?.count ?? 0;
+      kept = kept.filter((v) => {
+        for (let cut = 2; cut <= v.keys.length - 2; cut++) {
+          if (countOf(v.keys.slice(0, cut)) >= v.count && countOf(v.keys.slice(cut)) >= v.count) return false;
+        }
+        return true;
+      });
+    }
     kept.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     return new Map(kept.slice(0, MAX_VALUES).map((v) => [v.key, v]));
   };
+  /** A misspelled feature phrase, and the phrase it stands for. */
+  const typoOf = new Map<string, string>();
   const keptLines = keep('line');
   const keptFeatures = keep('feature');
 
@@ -243,9 +339,14 @@ export function deriveFacets<T extends Product>(products: T[], query: string): D
       .filter((c) => c.kind === 'line' && keptLines.has(c.keys.join(' ')))
       .map((c) => keptLines.get(c.keys.join(' '))!.label);
     if (productLines.length > 0) attributes.lines = productLines;
-    const productFeatures = info.candidates
-      .filter((c) => c.kind === 'feature' && keptFeatures.has(c.keys.join(' ')))
-      .map((c) => keptFeatures.get(c.keys.join(' '))!.label);
+    const productFeatures = [
+      ...new Set(
+        info.candidates
+          .filter((c) => c.kind === 'feature')
+          .map((c) => keptFeatures.get(typoOf.get(c.keys.join(' ')) ?? c.keys.join(' '))?.label)
+          .filter((label): label is string => Boolean(label))
+      ),
+    ];
     if (productFeatures.length > 0) attributes.features = productFeatures;
     return { ...p, attributes };
   });
@@ -270,7 +371,15 @@ export function deriveFacets<T extends Product>(products: T[], query: string): D
   // need two values to be useful.
   const lineValues = [...keptLines.values()].map((v) => ({ value: v.label, label: clip(v.label), count: v.count }));
   if (lineValues.length >= 1) facets.push({ key: 'line', label: GROUP_LABELS.line, values: lineValues });
-  const featureValues = [...keptFeatures.values()].map((v) => ({ value: v.label, label: clip(v.label), count: v.count }));
+  // Counted from the products, so a listing that spelled the phrase wrong
+  // is in its chip's number.
+  const featureValues = [...keptFeatures.values()]
+    .map((v) => ({
+      value: v.label,
+      label: clip(v.label),
+      count: withAttributes.filter((p) => p.attributes.features?.includes(v.label)).length,
+    }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   if (featureValues.length >= 1) facets.push({ key: 'feature', label: GROUP_LABELS.feature, values: featureValues });
 
   const brands = countBy((p) => p.attributes.brand);

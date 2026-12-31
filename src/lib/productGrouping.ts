@@ -202,11 +202,61 @@ function modelTokens(name: string): Set<string> {
   );
 }
 
+/**
+ * Model codes as the listing writes them, with the short letter prefix a
+ * maker puts in front: "WH-1000XM6" and "WH 1000XM6" are "wh1000xm6",
+ * "WF-1000XM6" is "wf1000xm6". normalizeProductName drops the two-letter
+ * prefix, which made Sony's WF earbuds and WH headphones one model: on a
+ * live "sony wh-1000xm6" search (2026-12-30) the $328 earbuds joined the
+ * headphones' cluster and took its lowest-price chip.
+ */
+function modelCodes(name: string): Set<string> {
+  const codes = new Set<string>();
+  for (const token of modelTokens(name)) {
+    const anyCase = token.replace(/[a-z]/g, c => `[${c}${c.toUpperCase()}]`);
+    // "WH-1000XM6" in any case; "WH 1000XM6" only when the prefix is
+    // written in capitals, so an ordinary word before a code is not one.
+    const hyphen = new RegExp(`(?:^|[^A-Za-z0-9])([A-Za-z]{1,3})-${anyCase}(?![A-Za-z0-9])`).exec(name);
+    const spaced = new RegExp(`(?:^|[^A-Za-z0-9])([A-Z]{2,3}) ${anyCase}(?![A-Za-z0-9])`).exec(name);
+    const prefix = (hyphen ?? spaced)?.[1].toLowerCase() ?? '';
+    codes.add(`${prefix}${token}`);
+  }
+  return codes;
+}
+
+/** One code is the other with or without its short prefix ("1000xm6", "wh1000xm6"). */
+function sameModelCode(a: string, b: string): boolean {
+  if (a === b) return true;
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  return long.endsWith(short) && long.length - short.length <= 3 && /^[a-z]+$/.test(long.slice(0, long.length - short.length));
+}
+
 function modelsCompatible(a: string, b: string): boolean {
-  const ma = modelTokens(a);
-  const mb = modelTokens(b);
+  const ma = modelCodes(a);
+  const mb = modelCodes(b);
   if (ma.size === 0 || mb.size === 0) return true;
-  return [...ma].some(token => mb.has(token));
+  return [...ma].some(x => [...mb].some(y => sameModelCode(x, y)));
+}
+
+/** Name overlap at or above this, with nothing ruling it out, is "could be the same product". */
+const COMPARABLE_SIMILARITY = 0.3;
+
+/**
+ * Could a shopper take these two listings for the same product? Looser
+ * than isSameItem on purpose: it decides whether a cheaper listing spoils
+ * a "lowest price" claim, and there a doubt counts against the claim. The
+ * names are related, the models and sizes do not disagree, they are for
+ * the same age group and neither is an accessory of the other.
+ */
+function isComparable(a: string, b: string): boolean {
+  if (!sameTier(a, b) || !modelsCompatible(a, b)) return false;
+  if (isAccessoryOf(a, b) || isAccessoryOf(b, a)) return false;
+  if ([...sizeTokens(a)].sort().join(' ') !== [...sizeTokens(b)].sort().join(' ')) return false;
+  const ca = coreWords(a);
+  const cb = coreWords(b);
+  const shared = [...ca].filter(word => cb.has(word)).length;
+  const union = new Set([...ca, ...cb]).size;
+  return union > 0 && shared / union >= COMPARABLE_SIMILARITY;
 }
 
 /** The size tokens a listing claims ("50ml", "2pack"), for price sanity. */
@@ -760,6 +810,41 @@ export function enhanceProductsWithGroupInfo(
       };
     });
   });
+
+  // "Lowest price" is a claim about the product, not about a cluster of
+  // look-alike names. Clustering is strict (60% name overlap), so the same
+  // product often sits in two or three clusters, each with its own
+  // cheapest listing: a live "sony wh-1000xm6" search (2026-12-30) showed
+  // the chip on a $375.35 Target listing beside a cheaper Target listing
+  // of what read as the same headphones. The chip therefore stays only
+  // where no comparable listing anywhere in these results is cheaper. The
+  // cheaper listing must itself be one the chip could sit on (new, not a
+  // marketplace offer, not flagged, a verified store when the chip's is).
+  const couldHoldChip = (p: EnhancedProduct) =>
+    !p.priceFlag && !isPossibleScam(p) && !isKnownNotNew(p) && sellerClass(p) !== 'marketplace';
+  const holders = enhanced.filter(p => p.isLowestInGroup);
+  const beaten = new Set<EnhancedProduct>();
+  for (const holder of holders) {
+    const rivals = enhanced.filter(
+      other =>
+        other !== holder &&
+        (other.currency ?? 'USD') === (holder.currency ?? 'USD') &&
+        couldHoldChip(other) &&
+        (isVerified(other) || !isVerified(holder)) &&
+        isComparable(holder.name, other.name)
+    );
+    const cheaper = rivals.some(other => other.price < holder.price);
+    // Two clusters tied at one price: the chip stays on the first only.
+    const tiedWithEarlier = rivals.some(
+      other => other.price === holder.price && other.isLowestInGroup && !beaten.has(other) && holders.indexOf(other) < holders.indexOf(holder)
+    );
+    if (cheaper || tiedWithEarlier) beaten.add(holder);
+  }
+  for (const p of beaten) {
+    p.isLowestInGroup = false;
+    p.groupSavingsAmount = undefined;
+    p.groupSavingsPercent = undefined;
+  }
 
   return enhanced;
 }

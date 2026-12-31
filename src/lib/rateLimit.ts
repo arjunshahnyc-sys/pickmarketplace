@@ -49,6 +49,11 @@ export const RATE_LIMITS = {
   // opened. Over the limit the page still shows what the card knew and
   // the button to the store.
   item: { name: 'item', limit: 20, windowMs: 60 * 1000 },
+  // Cheaper alternatives on the results page (/api/alternatives): one
+  // request per search that names a catalog product, answered from the
+  // comparison pages' 3-day cache. A cold entry can spend that page's
+  // searches, so this matches the search limit.
+  alternatives: { name: 'alternatives', limit: 20, windowMs: 60 * 1000 },
   // Price alert sign-up: each one can send a confirmation email, so it is
   // as tight as the contact form.
   priceWatch: { name: 'priceWatch', limit: 5, windowMs: 15 * 60 * 1000 },

@@ -15,6 +15,12 @@ import {
 interface SearchBarProps {
   onSearch: (query: string) => void;
   isLoading?: boolean;
+  /**
+   * The search the page is showing. The box takes this text whenever it
+   * changes, so a search that did not start in the box (a link to /?q=...,
+   * a suggestion, a recent search) is still what the box says.
+   */
+  value?: string;
 }
 
 // Realistic example queries, rotated through the placeholder while the
@@ -32,8 +38,15 @@ const PLACEHOLDER_QUERIES = [
   'desk lamp',
 ];
 
-export function SearchBar({ onSearch, isLoading = false }: SearchBarProps) {
-  const [query, setQuery] = useState('');
+export function SearchBar({ onSearch, isLoading = false, value }: SearchBarProps) {
+  const [query, setQuery] = useState(value ?? '');
+  // Adjusted during render, not in an effect: the box never shows one frame
+  // of the old text beside the new results.
+  const [shownValue, setShownValue] = useState(value);
+  if (value !== shownValue) {
+    setShownValue(value);
+    if (value) setQuery(value);
+  }
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const reduceMotion = useReducedMotion();
   // Recent searches from this device (lib/searchHistory.ts). The list opens

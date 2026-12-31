@@ -232,7 +232,7 @@ function ProductCard({
               // wording (feedback 2026-11-19).
               <span
                 className="flex max-w-full flex-col items-start rounded-lg bg-white/95 px-2 py-1 shadow-sm max-sm:px-1.5"
-                title={`The lowest price Pick found for this item: ${cardMoney(overlays.savings.amount, overlays.savings.currency)} less than stores typically charge for it.`}
+                title={`The lowest price for a new one among the listings of this product in these results: ${cardMoney(overlays.savings.amount, overlays.savings.currency)} less than stores typically charge for it.`}
               >
                 <span className="text-[9px] font-medium uppercase leading-none tracking-wide text-neutral-500">
                   Lowest price

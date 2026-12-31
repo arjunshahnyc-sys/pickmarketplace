@@ -3,6 +3,7 @@
 
 import type { SizeCheckResult, SizeKind } from './sizeSearch';
 import type { TrustLevel } from './retailerTrust';
+import type { StoreLinkKind } from './storeLink';
 
 /** What the page can show at once, from the signed link alone. */
 export interface ItemBase {
@@ -14,6 +15,12 @@ export interface ItemBase {
   image: string;
   /** Where the store button goes until (or unless) the lookup refines it. */
   storeUrl: string;
+  /**
+   * What the link the result carried is (a store search, a Google page, a
+   * product page), so the button can say so when the lookup does not find
+   * the listing's own page. See storeLink.ts.
+   */
+  fallbackKind: StoreLinkKind;
   /** Whether that link carries commission tracking (rel=sponsored). */
   sponsored: boolean;
   trust: TrustLevel;

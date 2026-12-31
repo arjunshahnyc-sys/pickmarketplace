@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LandedCostBreakdown } from '../landedCost/types';
 import type { EnhancedProduct } from '../productGrouping';
-import { orderForTrust } from '../trustOrder';
+import { orderForTrust, sectionsForTrust, showSectionHeading } from '../trustOrder';
 
 type Bucket = 'resolved' | 'partial' | 'unavailable';
 
@@ -61,11 +61,21 @@ describe('new units before units that are not new', () => {
   const refurbished = () => card({ name: 'Refurbished Sony WF-1000XM5 Earbuds', retailer: 'Target', price: 139.99, groupId: 'g1' }, 'resolved');
   const fresh = () => card({ name: 'Sony WF-1000XM5 Earbuds', retailer: 'Best Buy', price: 278, groupId: 'g1' }, 'resolved');
 
-  it('in the default and relevance orders, a refurbished unit never precedes a new one of the same item', () => {
+  it('in the relevance order, a refurbished unit never precedes a new one of the same item', () => {
     const between = card({ name: 'Sony WH-CH720N', retailer: 'Walmart', price: 150 }, 'resolved');
-    for (const sort of ['total-cost', 'relevance']) {
-      expect(names(orderForTrust([refurbished(), between, fresh()], sort)), sort).toEqual(['Best Buy 278', 'Walmart 150', 'Target 139.99']);
-    }
+    expect(names(orderForTrust([refurbished(), between, fresh()], 'relevance'))).toEqual(['Best Buy 278', 'Walmart 150', 'Target 139.99']);
+  });
+
+  it('in the default order, units that are not new follow every new unit with a full total, in a group of their own', () => {
+    // 2026-12-30: the default order no longer swaps a new unit into a
+    // refurbished one's position (which broke low-to-high); the new units
+    // keep their order and the refurbished one gets its own headed group.
+    const between = card({ name: 'Sony WH-CH720N', retailer: 'Walmart', price: 150 }, 'resolved');
+    const sections = sectionsForTrust([refurbished(), between, fresh()], 'total-cost');
+    expect(sections.map((s) => [s.key, names(s.products)])).toEqual([
+      ['total', ['Walmart 150', 'Best Buy 278']],
+      ['total-not-new', ['Target 139.99']],
+    ]);
   });
 
   it('item-price sorts keep strict price order (the card labels the condition)', () => {
@@ -126,5 +136,86 @@ describe('the top slot in the default order', () => {
       card({ name: 'Apple AirPods Pro 3', retailer: 'Best Buy', price: 199.99, inSearchedItem: true }, 'resolved'),
     ];
     expect(names(orderForTrust(list, 'relevance'))).toEqual(['eBay 70', 'Best Buy 199.99']);
+  });
+});
+
+// 2026-12-30: "Total cost: Low to High" showed $397.87, $296.79, $402.79,
+// $400.68 on a live search. The moves behind that are deliberate; what was
+// missing was a label on each group and strict order inside it. The
+// listings below are made up; `total` is the estimated total in cents.
+describe('groups with headings in the default order', () => {
+  function priced(over: Partial<EnhancedProduct> & { name: string; retailer: string; price: number }, total: number, bucket: Bucket = 'resolved') {
+    const c = card(over, bucket);
+    return { ...c, landedCost: { ...breakdown(bucket), totalMinor: total } };
+  }
+  const totals = (list: EnhancedProduct[]) => list.map((p) => p.landedCost?.totalMinor);
+  const ascending = (values: Array<number | undefined>) => values.every((v, i) => i === 0 || (values[i - 1] as number) <= (v as number));
+
+  // As the page hands it over: already ordered by total, full totals
+  // first, then the sellers Pick cannot total in feed order.
+  const results = () => [
+    priced({ name: 'Acme X100 Headphones', retailer: 'Some Shop', price: 280 }, 29679),
+    priced({ name: 'Refurbished Acme X100 Headphones', retailer: 'Best Buy', price: 300 }, 31800),
+    priced({ name: 'Acme X100 Headphones', retailer: 'Target', price: 375.35, inSearchedItem: true }, 39787),
+    priced({ name: 'Acme X100 Headphones', retailer: 'Best Buy', price: 378, inSearchedItem: true }, 40068),
+    priced({ name: 'Acme X100 Headphones Bundle', retailer: 'Walmart', price: 380 }, 40279),
+    priced({ name: 'Acme X100 Headphones', retailer: 'Shop C', price: 458 }, 0, 'unavailable'),
+    priced({ name: 'Acme X100 Headphones', retailer: 'Shop A', price: 366.99 }, 0, 'unavailable'),
+    priced({ name: 'Acme X100 Headphones', retailer: 'Shop B', price: 372.99 }, 0, 'unavailable'),
+    { ...priced({ name: 'Acme X100 Headphones', retailer: 'Shop D', price: 90 }, 9540), priceFlag: { kind: 'far-below-verified' as const, referencePrice: 378 } },
+    priced({ name: 'Acme X100', retailer: 'Temu', price: 5 }, 530),
+  ];
+
+  it('every group has a heading and its totals run low to high', () => {
+    const sections = sectionsForTrust(results(), 'total-cost');
+    expect(sections.map((s) => s.key)).toEqual(['verified-top', 'total', 'total-not-new', 'no-total', 'far-below', 'possible-scam']);
+    for (const s of sections) {
+      expect(s.heading, s.key).toBeTruthy();
+      expect(showSectionHeading(s, sections), s.key).toBe(true);
+    }
+    for (const key of ['total', 'total-not-new']) {
+      expect(ascending(totals(sections.find((s) => s.key === key)!.products)), key).toBe(true);
+    }
+  });
+
+  it('the verified store lifted to the top is a one-card group, not a row out of order', () => {
+    const sections = sectionsForTrust(results(), 'total-cost');
+    expect(names(sections[0].products)).toEqual(['Target 375.35']);
+    expect(names(sections[1].products)).toEqual(['Some Shop 280', 'Best Buy 378', 'Walmart 380']);
+  });
+
+  it('sellers Pick cannot total are listed by item price, and never above a full total', () => {
+    const sections = sectionsForTrust(results(), 'total-cost');
+    const noTotal = sections.find((s) => s.key === 'no-total')!;
+    expect(names(noTotal.products)).toEqual(['Shop A 366.99', 'Shop B 372.99', 'Shop C 458']);
+    expect(noTotal.note).toMatch(/item price/);
+    expect(sections.findIndex((s) => s.key === 'no-total')).toBeGreaterThan(sections.findIndex((s) => s.key === 'total-not-new'));
+  });
+
+  it('suspiciously cheap and possible-scam listings keep their flags and come last', () => {
+    const sections = sectionsForTrust(results(), 'total-cost');
+    const farBelow = sections.find((s) => s.key === 'far-below')!;
+    expect(farBelow.products.every((p) => p.priceFlag?.kind === 'far-below-verified')).toBe(true);
+    expect(sections.at(-1)!.key).toBe('possible-scam');
+    expect(names(sections.at(-1)!.products)).toEqual(['Temu 5']);
+  });
+
+  it('the flat order is the groups end to end, with nothing lost or repeated', () => {
+    const list = results();
+    const flat = orderForTrust(list, 'total-cost');
+    expect(flat).toEqual(sectionsForTrust(list, 'total-cost').flatMap((s) => s.products));
+    expect(new Set(flat).size).toBe(list.length);
+  });
+
+  it('a list that is one plain group shows no heading', () => {
+    const list = [priced({ name: 'Acme X100', retailer: 'Target', price: 10 }, 1060), priced({ name: 'Acme X100', retailer: 'Best Buy', price: 12 }, 1272)];
+    const sections = sectionsForTrust(list, 'total-cost');
+    expect(sections.map((s) => s.key)).toEqual(['total']);
+    expect(showSectionHeading(sections[0], sections)).toBe(false);
+  });
+
+  it('other sorts keep one unheaded list, with flagged listings in headed groups after it', () => {
+    const sections = sectionsForTrust(results(), 'price-low');
+    expect(sections.map((s) => [s.key, s.heading === null])).toEqual([['all', true], ['far-below', false], ['possible-scam', false]]);
   });
 });
