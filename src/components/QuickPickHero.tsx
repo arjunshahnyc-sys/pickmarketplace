@@ -111,22 +111,21 @@ function HowItWorksAd() {
       <div
         role="img"
         aria-label={`Example: on a store page selling ${example.name.toLowerCase()} for ${usd(example.here)}, a click on ${EXTENSION_NAME} shows that ${said}.`}
-        className="relative rounded-xl bg-white shadow-[0_18px_50px_rgba(20,82,75,0.18)]"
+        className="relative rounded-xl border border-gray-200 bg-white"
       >
         <div aria-hidden="true">
-          <div className="flex items-center gap-2 rounded-t-xl bg-[#EEEEEA] px-3 py-2">
+          <div className="flex items-center gap-2 rounded-t-[11px] border-b border-gray-200 bg-[#EEEEEA] px-3 py-2">
             <span className="h-2.5 w-2.5 rounded-full bg-black/15" />
             <span className="h-2.5 w-2.5 rounded-full bg-black/15" />
             <span className="h-2.5 w-2.5 rounded-full bg-black/15" />
             <span className="ml-1 flex-1 truncate rounded-full bg-white px-3 py-1 text-xs text-black/60">anystore.example</span>
             <span className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-white ring-2 ring-[#2A9D8F]">
-              {step === 1 && <span className="absolute inset-0 animate-ping rounded-lg ring-2 ring-[#2A9D8F]" />}
               <PickLogo size={20} />
             </span>
           </div>
 
           <div className="min-h-[290px] p-5">
-            <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-black/40">Any store</p>
+            <p className="mb-3 text-xs font-medium text-neutral-500">Any store</p>
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={example.name}
@@ -165,16 +164,14 @@ function HowItWorksAd() {
                 exit={{ opacity: 0, scale: 0.9, y: -6 }}
                 transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 26 }}
                 style={{ transformOrigin: 'top right' }}
-                className="absolute right-2 top-12 w-[240px] max-w-[calc(100%-16px)] rounded-xl border border-black/10 bg-[#FAFAF8] p-3 shadow-[0_14px_40px_rgba(0,0,0,0.22)]"
+                className="absolute right-2 top-12 w-[240px] max-w-[calc(100%-16px)] rounded-xl border border-gray-200 bg-[#FAFAF8] p-3 shadow-[0_10px_28px_rgba(0,0,0,0.14)]"
               >
                 <div className="mb-2 flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-sm font-bold text-neutral-900">
                     <PickLogo size={18} />
                     {EXTENSION_NAME}
                   </span>
-                  <span className="rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-black/60">
-                    Example
-                  </span>
+                  <span className="text-xs font-medium text-neutral-500">Example</span>
                 </div>
                 {saving !== null && example.elsewhere !== null ? (
                   <div className="rounded-lg border border-[#CFE9E5] bg-[#E8F5F3] p-3">

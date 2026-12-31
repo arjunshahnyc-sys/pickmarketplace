@@ -35,7 +35,7 @@ const ZIP_MESSAGES: Record<Exclude<PostalCodeOutcome, 'set' | 'cleared'>, string
 };
 
 const PICKER_SELECT_BASE =
-  'rounded-full bg-gray-100 font-medium text-neutral-700 hover:bg-gray-200 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#2A9D8F]/20';
+  'rounded-md border border-gray-300 bg-white font-medium text-neutral-700 hover:border-gray-400 transition-colors cursor-pointer focus:outline-none focus:border-[#1F7A6F] focus:ring-2 focus:ring-[#1F7A6F]/25';
 // The compact picker is the one in the phone menu: finger-height controls.
 // (Their text is 16px there; see the phone rules at the end of globals.css.)
 const PICKER_SELECT_CLASS = `h-8 px-2 text-xs ${PICKER_SELECT_BASE}`;
@@ -138,7 +138,7 @@ function DestinationPicker({ compact = false }: { compact?: boolean }) {
             aria-describedby={zipMessage ? `${zipNoteId} ${zipStatusId}` : zipNoteId}
             aria-invalid={zipMessage ? true : undefined}
             title="Delivery ZIP code. Sets the state and local tax rate and the shipping terms for the estimates. Stays on this device and is never sent to Pick."
-            className={`${compact ? 'h-11 w-24 px-3.5 text-base' : 'h-8 w-[4.25rem] px-2.5 text-xs'} rounded-full bg-gray-100 font-medium text-neutral-700 placeholder:text-neutral-400 hover:bg-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-[#2A9D8F]/20`}
+            className={`${compact ? 'h-11 w-24 px-3.5 text-base' : 'h-8 w-[4.25rem] px-2.5 text-xs'} rounded-md border border-gray-300 bg-white font-medium text-neutral-700 placeholder:text-neutral-500 hover:border-gray-400 transition-colors focus:outline-none focus:border-[#1F7A6F] focus:ring-2 focus:ring-[#1F7A6F]/25`}
           />
           <label className="sr-only" htmlFor={`dest-state${suffix}`}>
             Delivery state for the sales tax and shipping estimates
@@ -217,7 +217,7 @@ export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 bg-white/85 backdrop-blur border-b border-gray-200">
+    <header className="sticky top-0 z-40 bg-white border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-[72px]">
           {/* Logo. When already on the homepage a client-side Link to "/"

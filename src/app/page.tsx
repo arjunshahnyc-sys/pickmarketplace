@@ -658,7 +658,7 @@ export default function Home() {
         {/* How Pick makes money: one prominent line, wording tied to
             affiliateLinksEnabled() so it can't drift from what links do */}
         <div>
-          <p className="max-w-5xl mx-auto px-6 py-3 text-sm text-neutral-700">
+          <p className="max-w-5xl mx-auto px-6 pt-3 pb-4 text-sm text-neutral-700">
             <span className="font-semibold text-[#14524B]">Pick is free.</span>{' '}
             {affiliateLinksEnabled()
               ? 'Stores pay us a commission when you buy through our links. Results are never ranked by it.'

@@ -779,3 +779,16 @@ html[data-theme="dark"] input[type="text"]:hover:not(:focus):not(:disabled) {
       radial-gradient(120% 90% at 62% 50%, rgba(3, 9, 8, 0) 55%, rgba(3, 9, 8, 0.7) 100%);
   }
 }
+
+/* The store strip is one row from lg up (TrustedBy.tsx). The dark theme's
+   light tiles are wider than the bare logos, so there the row wraps. */
+html[data-theme="dark"] .logo-strip {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin: -0.375rem;
+}
+html[data-theme="dark"] .logo-strip .logo-strip-item {
+  margin: 0.375rem;
+  padding: 0 12px;
+  height: 2.25rem;
+}
