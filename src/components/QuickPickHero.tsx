@@ -30,7 +30,9 @@
 
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { CupSoda, Headphones, MousePointer2, Pause, Play, Wind, X, type LucideIcon } from 'lucide-react';
+import Image from 'next/image';
+import { MousePointer2, Pause, Play, X } from 'lucide-react';
+import { QUICK_PICK_PHOTOS, type HomePhoto } from '@/lib/homePhotos';
 import { AnimatedAmount } from './AnimatedAmount';
 import { PickLogo } from './PickLogo';
 
@@ -41,7 +43,8 @@ const STORE_URL = 'https://chromewebstore.google.com/detail/keopadkegodofmiafojb
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface Example {
-  icon: LucideIcon;
+  /** A photograph of this kind of product, no brand showing (lib/homePhotos.ts). */
+  photo: HomePhoto;
   name: string;
   /** The made-up page's price. */
   here: number;
@@ -50,12 +53,29 @@ interface Example {
 }
 
 const EXAMPLES: Example[] = [
-  { icon: Headphones, name: 'Noise canceling headphones', here: 458, elsewhere: 348 },
-  { icon: Wind, name: 'Cordless stick vacuum', here: 329.99, elsewhere: 249.99 },
-  { icon: CupSoda, name: '40 oz insulated tumbler', here: 35, elsewhere: null },
+  { photo: QUICK_PICK_PHOTOS.headphones, name: 'Noise canceling headphones', here: 458, elsewhere: 348 },
+  { photo: QUICK_PICK_PHOTOS.vacuum, name: 'Cordless stick vacuum', here: 329.99, elsewhere: 249.99 },
+  { photo: QUICK_PICK_PHOTOS.tumbler, name: '40 oz insulated tumbler', here: 35, elsewhere: null },
 ];
 
 const usd = (value: number) => `$${value.toFixed(2)}`;
+
+// THE SLOT FOR A SCREEN RECORDING of the extension. While this is null the
+// ad plays the drawn model below. To show a recording instead, save the
+// video and a still of its first frame under public/, then set, e.g.:
+//   { src: '/videos/quick-pick-demo.mp4', poster: '/images/home/quick-pick-demo-poster.jpg',
+//     width: 1280, height: 800, describes: 'what the recording shows, in a sentence' }
+// It is shown muted with the browser's own controls, never autoplayed, and
+// nothing of it is downloaded until the visitor presses play.
+interface DemoRecording {
+  src: string;
+  poster: string;
+  width: number;
+  height: number;
+  /** One sentence for screen readers: what happens in the recording. */
+  describes: string;
+}
+const DEMO_RECORDING = null as DemoRecording | null;
 
 // The ad's three beats, and how long each is held.
 const STEPS = [
@@ -90,7 +110,6 @@ function HowItWorksAd() {
   // Still, on the answer, when the visitor asked for no motion.
   const step = reduced ? 2 : beat % STEPS.length;
   const example = EXAMPLES[reduced ? 0 : Math.floor(beat / STEPS.length) % EXAMPLES.length];
-  const Icon = example.icon;
   const saving = example.elsewhere === null ? null : example.here - example.elsewhere;
 
   useEffect(() => {
@@ -134,8 +153,10 @@ function HowItWorksAd() {
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: reduced ? 0 : 0.2 }}
               >
-                <div className="mb-3 flex h-24 w-24 items-center justify-center rounded-lg bg-[#F0F0EC]">
-                  <Icon className="h-10 w-10 text-black/30" strokeWidth={1.5} />
+                {/* A photograph, where a drawn icon used to be. Decorative
+                    here: the whole model is one labelled picture. */}
+                <div className="relative mb-3 h-24 w-24 overflow-hidden rounded-lg bg-[#F0F0EC]">
+                  <Image src={example.photo.src} alt="" fill sizes="96px" className="object-cover" />
                 </div>
                 <p className="max-w-[150px] text-sm font-semibold leading-snug text-neutral-900">{example.name}</p>
                 <p className="mt-1 text-lg font-bold text-neutral-900">{usd(example.here)}</p>
@@ -344,7 +365,23 @@ export function QuickPickSection({ id }: { id: string }) {
         </div>
 
         <div className="lg:col-span-6">
-          <HowItWorksAd />
+          {DEMO_RECORDING ? (
+            <video
+              controls
+              muted
+              playsInline
+              preload="none"
+              poster={DEMO_RECORDING.poster}
+              width={DEMO_RECORDING.width}
+              height={DEMO_RECORDING.height}
+              aria-label={DEMO_RECORDING.describes}
+              className="h-auto w-full rounded-xl border border-gray-200 bg-black"
+            >
+              <source src={DEMO_RECORDING.src} type="video/mp4" />
+            </video>
+          ) : (
+            <HowItWorksAd />
+          )}
         </div>
       </div>
     </section>

@@ -764,22 +764,6 @@ html[data-theme="dark"] input[type="text"]:hover:not(:focus):not(:disabled) {
   border-color: #4A5654;
 }
 
-/* The lens over the One World film (WorldFilm.tsx): darker at the edges,
-   and darker still where the captions sit, so white type always reads. */
-.world-film-shade {
-  background:
-    linear-gradient(to top, rgba(3, 9, 8, 0.88) 0%, rgba(3, 9, 8, 0) 46%),
-    radial-gradient(120% 90% at 60% 45%, rgba(3, 9, 8, 0) 55%, rgba(3, 9, 8, 0.7) 100%);
-}
-@media (min-width: 640px) {
-  .world-film-shade {
-    background:
-      linear-gradient(to right, rgba(3, 9, 8, 0.82) 0%, rgba(3, 9, 8, 0) 52%),
-      linear-gradient(to top, rgba(3, 9, 8, 0.6) 0%, rgba(3, 9, 8, 0) 30%),
-      radial-gradient(120% 90% at 62% 50%, rgba(3, 9, 8, 0) 55%, rgba(3, 9, 8, 0.7) 100%);
-  }
-}
-
 /* The store strip is one row from lg up (TrustedBy.tsx). The dark theme's
    light tiles are wider than the bare logos, so there the row wraps. */
 html[data-theme="dark"] .logo-strip {

@@ -6,6 +6,7 @@ import Footer from '@/components/Footer';
 import { SearchBar } from '@/components/SearchBar';
 import ProductCard from '@/components/ProductCard';
 import CheaperOnesLikeIt from '@/components/CheaperOnesLikeIt';
+import { HeroPhoto, TryAnythingTiles } from '@/components/HomePhotos';
 import { ProductGridSkeleton } from '@/components/ProductCardSkeleton';
 import { RESULTS_GRID_BESIDE_FILTERS_CLASS, RESULTS_GRID_CLASS } from '@/lib/cardLayout';
 import FacetChips from '@/components/FacetChips';
@@ -618,28 +619,6 @@ export default function Home() {
               <div className={hasSearched ? 'md:mt-8' : 'mt-6'}>
                 <SearchBar onSearch={handleSearch} isLoading={isLoading} value={hasSearched ? query : ''} />
               </div>
-
-              {/* Quick search hints */}
-              {!hasSearched && (
-                // Plain text links, not a row of pills (owner, 2026-12-30:
-                // the section looked "vibe coded"). "Try anything" is the
-                // line that used to sit under the headline.
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 md:mt-4 md:gap-y-1.5">
-                  <span className="text-sm text-neutral-500">Try anything:</span>
-                  {['AirPods', 'Textbooks', 'Dorm Stuff', 'Skincare Dupes', 'Oversized Hoodie', 'Laptops', 'Mini Dresses'].map(
-                    (term) => (
-                      <button
-                        key={term}
-                        type="button"
-                        onClick={() => handleSearch(term)}
-                        className="min-h-11 md:min-h-0 text-sm font-medium text-neutral-700 underline decoration-gray-300 underline-offset-4 hover:text-[#1F7A6F] hover:decoration-[#1F7A6F] transition-colors"
-                      >
-                        {term}
-                      </button>
-                    )
-                  )}
-                </div>
-              )}
             </motion.div>
 
             {/* The proof: one real comparison, above the fold. Data lives in
@@ -654,11 +633,21 @@ export default function Home() {
               >
                 {/* While Holiday Deals runs: one real deal from today's price
                     check; otherwise the standing example. */}
-                <HolidayDealsHero fallback={<ComparisonResult data={HERO_COMPARISON} />} />
+                {/* Behind the card, a photograph of a delivered parcel
+                    (HomePhotos.tsx): the card is a solid panel laid over
+                    its lower edge, and the headline and search keep the
+                    plain page behind them. */}
+                <HeroPhoto>
+                  <HolidayDealsHero fallback={<ComparisonResult data={HERO_COMPARISON} />} />
+                </HeroPhoto>
               </motion.div>
             )}
           </div>
         </section>
+
+        {/* "Try anything": photo tiles that run a search each. They were
+            text links under the search box until 2026-12-30. */}
+        {!hasSearched && <TryAnythingTiles onSearch={handleSearch} />}
 
         {/* How Pick makes money: one prominent line, wording tied to
             affiliateLinksEnabled() so it can't drift from what links do */}

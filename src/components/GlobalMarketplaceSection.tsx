@@ -11,11 +11,20 @@
 import { motion } from 'motion/react';
 import { useReveal } from '@/lib/motion/useReveal';
 import { useDestination } from '@/contexts/DestinationContext';
-import WorldFilm, { FILM_MARKETS } from './WorldFilm';
+import DoorstepStory from './DoorstepStory';
 
 // The picker's order (the header uses the same one).
 const DESTINATIONS = ['US', 'CA', 'GB', 'DE', 'FR', 'AU', 'JP', 'IN'];
-const NAME = Object.fromEntries(FILM_MARKETS.map((m) => [m.code, m.name]));
+const NAME: Record<string, string> = {
+  US: 'United States',
+  CA: 'Canada',
+  GB: 'United Kingdom',
+  DE: 'Germany',
+  FR: 'France',
+  AU: 'Australia',
+  JP: 'Japan',
+  IN: 'India',
+};
 
 export function GlobalMarketplaceSection() {
   const reveal = useReveal();
@@ -23,10 +32,10 @@ export function GlobalMarketplaceSection() {
   const home = NAME[destination.country] ? destination.country : 'US';
   return (
     <motion.section {...reveal()} className="max-w-5xl mx-auto px-6 pt-14 pb-4" aria-labelledby="one-world-title">
-      {/* The film on top (WorldFilm.tsx), the claim and the country picker
-          under it, on one dark card. */}
+      {/* The photographs on top (DoorstepStory.tsx), the claim and the
+          country picker under them, on one dark card. */}
       <div className="overflow-hidden rounded-xl bg-[#07110F] text-white ring-1 ring-white/10">
-        <WorldFilm home={home} />
+        <DoorstepStory />
         <div className="p-6 md:flex md:items-end md:justify-between md:gap-10 md:p-8">
           <div className="min-w-0">
             <h2 id="one-world-title" className="mb-2 max-w-xl text-2xl font-semibold tracking-tight md:text-3xl">
@@ -41,10 +50,13 @@ export function GlobalMarketplaceSection() {
             </p>
           </div>
           <div className="mt-5 shrink-0 md:mt-0">
-            <p className="mb-2 text-xs text-white/60">Delivering to</p>
+            <p className="mb-2 text-xs text-white/60">
+              Delivering to <span className="font-semibold text-white">{NAME[home]}</span>
+            </p>
             {/* The same choice as the header's picker (owner, 2026-12-02:
-                it should be clickable here too). The film cuts to its last
-                shot, with the lines running to the country picked. */}
+                it should be clickable here too). It sets where every
+                result's total is estimated for; the example above is made
+                up and stays as it is. */}
             <div className="flex flex-wrap gap-1.5">
               {DESTINATIONS.map((c) => (
                 <button
