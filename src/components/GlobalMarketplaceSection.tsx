@@ -32,7 +32,7 @@ export function GlobalMarketplaceSection() {
   const { destination, setCountry } = useDestination();
   const home = NAME[destination.country] ? destination.country : 'US';
   return (
-    <motion.section {...reveal()} className="max-w-5xl mx-auto px-6 pt-14 pb-4" aria-labelledby="one-world-title">
+    <motion.section {...reveal()} className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-10 pb-4" aria-labelledby="one-world-title">
       {/* The photographs on top (DoorstepStory.tsx), the claim and the
           country picker under them, then the One World film
           (WorldFilm.tsx; owner, 2026-12-30: keep it, under the photos),

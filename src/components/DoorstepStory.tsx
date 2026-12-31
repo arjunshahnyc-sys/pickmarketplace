@@ -60,7 +60,7 @@ export default function DoorstepStory() {
 
   return (
     <div>
-      <div className="relative aspect-[4/5] overflow-hidden bg-[#0C1917] sm:aspect-[16/10]">
+      <div className="relative aspect-[4/5] overflow-hidden bg-[#0C1917] sm:aspect-[16/10] lg:aspect-[2/1]">
         {SHOTS.map((s, i) => (
           <Image
             key={s.photo.src}
@@ -68,7 +68,7 @@ export default function DoorstepStory() {
             alt={i === current ? s.photo.alt : ''}
             aria-hidden={i === current ? undefined : true}
             fill
-            sizes="(min-width: 1024px) 976px, calc(100vw - 48px)"
+            sizes="(min-width: 1280px) 1216px, calc(100vw - 32px)"
             className={`object-cover transition-opacity duration-700 motion-reduce:transition-none ${i === current ? 'opacity-100' : 'opacity-0'}`}
           />
         ))}

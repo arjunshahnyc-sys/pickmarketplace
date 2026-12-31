@@ -645,27 +645,31 @@ export default function Home() {
             {/* The proof, under the video: one real comparison. Data lives in
                 HERO_COMPARISON at the top of this file; while Holiday Deals
                 runs it is one real deal from today's price check. */}
-            <section className="mx-auto max-w-5xl px-6 pb-8 pt-10">
+            {/* The example and the "Try anything" photo tiles share one
+                row from lg up, so neither sits alone in an empty band
+                (owner, 2026-12-30: too much empty space beside the
+                example). The landing page's sections use the header's
+                width. */}
+            <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 grid gap-8 pb-8 pt-10 lg:grid-cols-12 lg:gap-10">
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={reduceMotion ? { duration: 0 } : { duration: 0.8, ease: 'easeOut', delay: 0.2 }}
-                className="mx-auto max-w-xl"
+                className="lg:col-span-5"
               >
                 <HolidayDealsHero fallback={<ComparisonResult data={HERO_COMPARISON} />} />
               </motion.div>
+              <div className="lg:col-span-7">
+                <TryAnythingTiles onSearch={handleSearch} />
+              </div>
             </section>
           </>
         )}
 
-        {/* "Try anything": photo tiles that run a search each. They were
-            text links under the search box until 2026-12-30. */}
-        {!hasSearched && <TryAnythingTiles onSearch={handleSearch} />}
-
         {/* How Pick makes money: one prominent line, wording tied to
             affiliateLinksEnabled() so it can't drift from what links do */}
         <div>
-          <p className="max-w-5xl mx-auto px-6 pt-3 pb-4 text-sm text-neutral-700">
+          <p className={`${hasSearched ? 'max-w-5xl mx-auto px-6' : 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8'} pt-3 pb-4 text-sm text-neutral-700`}>
             <span className="font-semibold text-[#14524B]">Pick is free.</span>{' '}
             {affiliateLinksEnabled()
               ? 'Stores pay us a commission when you buy through our links. Results are never ranked by it.'

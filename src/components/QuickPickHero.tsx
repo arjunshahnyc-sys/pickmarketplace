@@ -329,7 +329,7 @@ export function QuickPickSection({ id }: { id: string }) {
   const out = release?.out === true;
 
   return (
-    <section id={id} className="mx-auto max-w-5xl scroll-mt-24 px-6 pb-6 pt-14" aria-labelledby="quick-pick-title">
+    <section id={id} className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 scroll-mt-24 pb-6 pt-10" aria-labelledby="quick-pick-title">
       <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
         <div className="lg:col-span-6">
           <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#1F7A6F]">

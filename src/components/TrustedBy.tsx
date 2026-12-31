@@ -15,7 +15,7 @@ import { extendedRetailerLogos } from './RetailerLogos';
 export function TrustedBy() {
   const reveal = useReveal();
   return (
-    <motion.section {...reveal()} className="max-w-5xl mx-auto px-6 pt-2 pb-4">
+    <motion.section {...reveal()} className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-2 pb-4">
       <div className="border-y border-gray-200 py-7">
         {/* Sentence case, not an all-caps eyebrow: this is the page's one
             sourcing disclaimer and it has to be readable. */}

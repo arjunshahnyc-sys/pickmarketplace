@@ -87,7 +87,7 @@ export function HeroBackdrop({ children }: { children: ReactNode }) {
         <div className="hero-backdrop-shade absolute inset-0" aria-hidden="true" />
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-7xl px-6 py-10 md:px-12">
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         {children}
         <p className="mt-4 max-w-xl text-xs text-white/80">{SHIPS_FROM_STORE}</p>
       </div>
@@ -109,11 +109,11 @@ export function HeroBackdrop({ children }: { children: ReactNode }) {
 /** "Try anything": photo tiles that run the searches the text links ran. */
 export function TryAnythingTiles({ onSearch }: { onSearch: (term: string) => void }) {
   return (
-    <section aria-labelledby="try-anything" className="max-w-5xl mx-auto px-6 pb-8">
+    <section aria-labelledby="try-anything">
       <h2 id="try-anything" className="mb-3 text-sm font-medium text-neutral-600">
         Try anything
       </h2>
-      <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+      <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
         {TRY_PHOTOS.map(({ term, photo }) => (
           <li key={term}>
             <button
@@ -127,7 +127,7 @@ export function TryAnythingTiles({ onSearch }: { onSearch: (term: string) => voi
                   src={photo.src}
                   alt={photo.alt}
                   fill
-                  sizes="(min-width: 1024px) 124px, (min-width: 640px) 22vw, 30vw"
+                  sizes="(min-width: 1024px) 170px, (min-width: 640px) 22vw, 30vw"
                   className="object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                 />
               </span>
