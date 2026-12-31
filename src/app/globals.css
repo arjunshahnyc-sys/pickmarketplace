@@ -502,6 +502,23 @@ input[type="text"]:hover:not(:focus):not(:disabled) {
   align-items: center;
 }
 
+/* The landing page's video panel (HeroBackdrop in HomePhotos.tsx): most of
+   the first screen, never shorter than its content needs. */
+.hero-backdrop {
+  min-height: min(calc(100svh - 120px), 760px);
+}
+@media (max-width: 767px) {
+  .hero-backdrop {
+    min-height: min(calc(100svh - 110px), 560px);
+  }
+}
+/* The wash over the video: darker where the headline and search sit. */
+.hero-backdrop-shade {
+  background:
+    linear-gradient(to right, rgba(5, 14, 12, 0.78) 0%, rgba(5, 14, 12, 0.45) 55%, rgba(5, 14, 12, 0.2) 100%),
+    linear-gradient(to top, rgba(5, 14, 12, 0.55) 0%, rgba(5, 14, 12, 0) 45%);
+}
+
 /* The first fold's example card while the day's deals are being fetched
    (HolidayDealsHero): in place, not seen. */
 html[data-sale="holiday-deals"] .holiday-deals-waits {

@@ -6,7 +6,7 @@ import Footer from '@/components/Footer';
 import { SearchBar } from '@/components/SearchBar';
 import ProductCard from '@/components/ProductCard';
 import CheaperOnesLikeIt from '@/components/CheaperOnesLikeIt';
-import { HeroPhoto, TryAnythingTiles } from '@/components/HomePhotos';
+import { HeroBackdrop, TryAnythingTiles } from '@/components/HomePhotos';
 import { ProductGridSkeleton } from '@/components/ProductCardSkeleton';
 import { RESULTS_GRID_BESIDE_FILTERS_CLASS, RESULTS_GRID_CLASS } from '@/lib/cardLayout';
 import FacetChips from '@/components/FacetChips';
@@ -602,48 +602,60 @@ export default function Home() {
             notification in the corner, and its ad is a section further down. */}
         {!hasSearched && <QuickPickNotice adId="quick-pick" />}
 
-        <section className={`max-w-5xl mx-auto px-6 pb-10 ${hasSearched ? 'pt-5 md:pt-16' : 'hero-fold pt-12 md:pt-16'}`}>
-          <div className={hasSearched ? '' : 'grid w-full gap-10 lg:grid-cols-12 lg:items-center'}>
+        {hasSearched ? (
+          <section className="max-w-5xl mx-auto px-6 pb-10 pt-5 md:pt-16">
             <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={reduceMotion ? { duration: 0 } : { duration: 0.8, ease: 'easeOut' }}
-              className={hasSearched ? 'max-w-2xl' : 'lg:col-span-6'}
+              className="max-w-2xl"
             >
-              {/* Hero Text First on Mobile, Search Second */}
-              <HeroHeadline className={`text-5xl md:text-6xl font-bold tracking-tight leading-[1.08] text-[#14524B] max-w-[16ch] ${hasSearched ? 'hidden md:block' : ''}`}>
+              <HeroHeadline className="hidden md:block text-5xl md:text-6xl font-bold tracking-tight leading-[1.08] text-[#14524B] max-w-[16ch]">
                 Find a cheaper product.
               </HeroHeadline>
-
-              {/* Search Bar */}
-              <div className={hasSearched ? 'md:mt-8' : 'mt-6'}>
-                <SearchBar onSearch={handleSearch} isLoading={isLoading} value={hasSearched ? query : ''} />
+              <div className="md:mt-8">
+                <SearchBar onSearch={handleSearch} isLoading={isLoading} value={query} />
               </div>
             </motion.div>
+          </section>
+        ) : (
+          <>
+            {/* The first screen: the delivery video, large, as the backdrop
+                of the headline and the search (HomePhotos.tsx; owner,
+                2026-12-30). The headline is white here, with the same light
+                passing through it. */}
+            <section className="mx-auto max-w-7xl px-4 pt-4 md:pt-6">
+              <HeroBackdrop>
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.8, ease: 'easeOut' }}
+                >
+                  <HeroHeadline ink="#FFFFFF" className="text-5xl md:text-7xl font-bold tracking-tight leading-[1.05] text-white max-w-[14ch]">
+                    Find a cheaper product.
+                  </HeroHeadline>
+                  <div className="mt-6">
+                    <SearchBar onSearch={handleSearch} isLoading={isLoading} value="" />
+                  </div>
+                </motion.div>
+              </HeroBackdrop>
+            </section>
 
-            {/* The proof: one real comparison, above the fold. Data lives in
-                HERO_COMPARISON at the top of this file. Hidden once a search
-                runs so results take the space. */}
-            {!hasSearched && (
+            {/* The proof, under the video: one real comparison. Data lives in
+                HERO_COMPARISON at the top of this file; while Holiday Deals
+                runs it is one real deal from today's price check. */}
+            <section className="mx-auto max-w-5xl px-6 pb-8 pt-10">
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={reduceMotion ? { duration: 0 } : { duration: 0.8, ease: 'easeOut', delay: 0.2 }}
-                className="lg:col-span-6"
+                className="mx-auto max-w-xl"
               >
-                {/* While Holiday Deals runs: one real deal from today's price
-                    check; otherwise the standing example. */}
-                {/* Behind the card, a photograph of a delivered parcel
-                    (HomePhotos.tsx): the card is a solid panel laid over
-                    its lower edge, and the headline and search keep the
-                    plain page behind them. */}
-                <HeroPhoto>
-                  <HolidayDealsHero fallback={<ComparisonResult data={HERO_COMPARISON} />} />
-                </HeroPhoto>
+                <HolidayDealsHero fallback={<ComparisonResult data={HERO_COMPARISON} />} />
               </motion.div>
-            )}
-          </div>
-        </section>
+            </section>
+          </>
+        )}
 
         {/* "Try anything": photo tiles that run a search each. They were
             text links under the search box until 2026-12-30. */}

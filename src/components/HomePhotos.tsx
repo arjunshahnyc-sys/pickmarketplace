@@ -1,7 +1,7 @@
 'use client';
 
-// The homepage's pictures around the search: the hero video above the
-// example card, and the "Try anything" tiles. The files, their sizes and
+// The homepage's pictures around the search: the hero video behind the
+// headline and the search, and the "Try anything" tiles. The files, their sizes and
 // their alt text live in lib/homePhotos.ts; they are stand-in stock
 // photographs until the owner supplies his own.
 //
@@ -19,14 +19,19 @@ import { HERO_PHOTO, HERO_VIDEO, TRY_PHOTOS } from '@/lib/homePhotos';
 export const SHIPS_FROM_STORE = 'Orders ship from the store you buy from. Pick does not sell or ship anything.';
 
 /**
- * The hero: a short, silent delivery video over the example card (owner,
- * 2026-12-30: the photo with the card laid over it "looks chopped", use a
- * delivery video). The first frame is an image, so the box is never empty;
- * the video itself is fetched only once the page has loaded, and not at
- * all for a visitor who asked for no motion. It loops, so it has a pause
- * button.
+ * The hero: a short, silent delivery video as the backdrop of the headline
+ * and the search (owner, 2026-12-30: "put the big video on top of the
+ * search ... or make it a background"). A dark wash lies over it so white
+ * type reads on any frame. The first frame is an image, so the panel is
+ * never empty; the video itself is fetched only once the page has loaded,
+ * and not at all for a visitor who asked for no motion. It loops, so it
+ * has a pause button.
+ *
+ * The picture is clipped to the panel's rounded corners on its own layer;
+ * the content is not clipped, so the search box's list of recent searches
+ * can hang below the panel.
  */
-export function HeroPhoto({ children }: { children: ReactNode }) {
+export function HeroBackdrop({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -47,50 +52,55 @@ export function HeroPhoto({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div>
-      <div className="relative aspect-video overflow-hidden rounded-2xl bg-gray-100">
+    <div className="hero-backdrop relative flex items-end md:items-center">
+      <div className="absolute inset-0 overflow-hidden rounded-2xl bg-[#0C1917]">
         <Image
           src={HERO_PHOTO.src}
           alt={HERO_PHOTO.alt}
           fill
           preload
-          sizes="(min-width: 1024px) 480px, calc(100vw - 48px)"
+          sizes="(min-width: 1280px) 1216px, calc(100vw - 32px)"
           className="object-cover"
         />
         {!reduced && (
-          <>
-            <video
-              ref={video}
-              muted
-              loop
-              playsInline
-              preload="none"
-              aria-hidden="true"
-              tabIndex={-1}
-              width={HERO_VIDEO.width}
-              height={HERO_VIDEO.height}
-              onPlaying={() => {
-                setPlaying(true);
-                setStarted(true);
-              }}
-              onPause={() => setPlaying(false)}
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${started ? 'opacity-100' : 'opacity-0'}`}
-            >
-              <source src={HERO_VIDEO.src} type="video/mp4" />
-            </video>
-            <button
-              type="button"
-              onClick={toggle}
-              aria-label={playing ? 'Pause the video' : 'Play the video'}
-              className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-            >
-              {playing ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
-            </button>
-          </>
+          <video
+            ref={video}
+            muted
+            loop
+            playsInline
+            preload="none"
+            aria-hidden="true"
+            tabIndex={-1}
+            width={HERO_VIDEO.width}
+            height={HERO_VIDEO.height}
+            onPlaying={() => {
+              setPlaying(true);
+              setStarted(true);
+            }}
+            onPause={() => setPlaying(false)}
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${started ? 'opacity-100' : 'opacity-0'}`}
+          >
+            <source src={HERO_VIDEO.src} type="video/mp4" />
+          </video>
         )}
+        <div className="hero-backdrop-shade absolute inset-0" aria-hidden="true" />
       </div>
-      <p className="mt-2 text-xs text-neutral-500">{SHIPS_FROM_STORE}</p>
-      <div className="mt-4">{children}</div>
+
+      <div className="relative z-10 w-full p-5 sm:p-8 md:p-12">
+        {children}
+        <p className="mt-4 max-w-xl text-xs text-white/80">{SHIPS_FROM_STORE}</p>
+      </div>
+
+      {!reduced && (
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={playing ? 'Pause the video' : 'Play the video'}
+          className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-[rgba(0,0,0,0.6)] text-white hover:bg-[rgba(0,0,0,0.8)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+        >
+          {playing ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+        </button>
+      )}
     </div>
   );
 }
