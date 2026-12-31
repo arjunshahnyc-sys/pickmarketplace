@@ -43,7 +43,13 @@ export const HERO_PHOTO = photo(
 );
 
 /** The hero video: a short, silent delivery clip. Stand-in stock footage from Pexels (homePhotoSources.md). */
-export const HERO_VIDEO = { src: '/videos/hero-delivery.mp4', width: 1280, height: 720 };
+export const HERO_VIDEO = {
+  src: '/videos/hero-delivery.mp4',
+  /** The full-HD copy, fetched only by wide screens, where the video fills the window. */
+  srcWide: '/videos/hero-delivery-1080.mp4',
+  width: 1280,
+  height: 720,
+};
 
 /** The three shots of "The price on the tag isn't the price at your door", in order. */
 export const DOORSTEP_PHOTOS = {

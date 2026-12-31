@@ -27,9 +27,9 @@ export const SHIPS_FROM_STORE = 'Orders ship from the store you buy from. Pick d
  * and not at all for a visitor who asked for no motion. It loops, so it
  * has a pause button.
  *
- * The picture is clipped to the panel's rounded corners on its own layer;
- * the content is not clipped, so the search box's list of recent searches
- * can hang below the panel.
+ * The panel runs edge to edge and fills the first screen under the header.
+ * The picture is clipped on its own layer; the content is not clipped, so
+ * the search box's list of recent searches can hang below the panel.
  */
 export function HeroBackdrop({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
@@ -53,13 +53,13 @@ export function HeroBackdrop({ children }: { children: ReactNode }) {
 
   return (
     <div className="hero-backdrop relative flex items-end md:items-center">
-      <div className="absolute inset-0 overflow-hidden rounded-2xl bg-[#0C1917]">
+      <div className="absolute inset-0 overflow-hidden bg-[#0C1917]">
         <Image
           src={HERO_PHOTO.src}
           alt={HERO_PHOTO.alt}
           fill
           preload
-          sizes="(min-width: 1280px) 1216px, calc(100vw - 32px)"
+          sizes="100vw"
           className="object-cover"
         />
         {!reduced && (
@@ -80,13 +80,14 @@ export function HeroBackdrop({ children }: { children: ReactNode }) {
             onPause={() => setPlaying(false)}
             className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${started ? 'opacity-100' : 'opacity-0'}`}
           >
+            <source src={HERO_VIDEO.srcWide} type="video/mp4" media="(min-width: 1024px)" />
             <source src={HERO_VIDEO.src} type="video/mp4" />
           </video>
         )}
         <div className="hero-backdrop-shade absolute inset-0" aria-hidden="true" />
       </div>
 
-      <div className="relative z-10 w-full p-5 sm:p-8 md:p-12">
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-6 py-10 md:px-12">
         {children}
         <p className="mt-4 max-w-xl text-xs text-white/80">{SHIPS_FROM_STORE}</p>
       </div>

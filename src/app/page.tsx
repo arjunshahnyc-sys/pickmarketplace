@@ -620,11 +620,12 @@ export default function Home() {
           </section>
         ) : (
           <>
-            {/* The first screen: the delivery video, large, as the backdrop
+            {/* The first screen, edge to edge (owner, 2026-12-30: "make it
+                fill the whole screen"): the delivery video as the backdrop
                 of the headline and the search (HomePhotos.tsx; owner,
                 2026-12-30). The headline is white here, with the same light
                 passing through it. */}
-            <section className="mx-auto max-w-7xl px-4 pt-4 md:pt-6">
+            <section>
               <HeroBackdrop>
                 <motion.div
                   initial={{ opacity: 0, y: 12 }}

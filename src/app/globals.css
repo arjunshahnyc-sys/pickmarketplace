@@ -502,15 +502,11 @@ input[type="text"]:hover:not(:focus):not(:disabled) {
   align-items: center;
 }
 
-/* The landing page's video panel (HeroBackdrop in HomePhotos.tsx): most of
-   the first screen, never shorter than its content needs. */
+/* The landing page's video panel (HeroBackdrop in HomePhotos.tsx) fills the
+   first screen: the window's height less the header (72px and its border). */
 .hero-backdrop {
-  min-height: min(calc(100svh - 120px), 760px);
-}
-@media (max-width: 767px) {
-  .hero-backdrop {
-    min-height: min(calc(100svh - 110px), 560px);
-  }
+  min-height: calc(100vh - 73px);
+  min-height: calc(100svh - 73px);
 }
 /* The wash over the video: darker where the headline and search sit. */
 .hero-backdrop-shade {
