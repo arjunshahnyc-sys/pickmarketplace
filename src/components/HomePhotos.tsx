@@ -2,8 +2,8 @@
 
 // The homepage's photographs around the search: the hero photo behind the
 // example card, and the "Try anything" tiles. The files, their sizes and
-// their alt text live in lib/homePhotos.ts; until the owner supplies the
-// photographs they are marked placeholders.
+// their alt text live in lib/homePhotos.ts; they are stand-in stock
+// photographs until the owner supplies his own.
 //
 // Images go through next/image: each sits in a box with a fixed aspect
 // ratio (`fill`), so nothing moves when it loads; only the hero photo is
@@ -31,7 +31,7 @@ export function HeroPhoto({ children }: { children: ReactNode }) {
         />
       </div>
       {/* The card is a solid panel, so its text never sits on the photo. */}
-      <div className="relative z-10 -mt-12 px-3 sm:-mt-16 sm:px-5">{children}</div>
+      <div className="relative z-10 -mt-5 px-3 sm:-mt-6 sm:px-5">{children}</div>
       <p className="mt-3 px-3 text-xs text-neutral-500 sm:px-5">{SHIPS_FROM_STORE}</p>
     </div>
   );
