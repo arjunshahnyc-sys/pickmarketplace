@@ -73,7 +73,7 @@ function HeroDeal({ deal, shown }: { deal: HomeDeal; shown: boolean }) {
         rel={deal.sponsored ? 'noopener noreferrer sponsored' : 'noopener noreferrer'}
         className="group block"
       >
-        <span className="block aspect-[2/1] overflow-hidden rounded-xl bg-gray-100 p-4">
+        <span className="block aspect-[2/1] overflow-hidden rounded-lg bg-gray-100 p-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={deal.image}
@@ -85,23 +85,23 @@ function HeroDeal({ deal, shown }: { deal: HomeDeal; shown: boolean }) {
         </span>
         <span className="mt-4 block text-lg font-semibold leading-snug text-neutral-900">{deal.name}</span>
         <span className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-5xl font-bold tracking-tight tabular-nums text-[#14524B]">{money(deal.price)}</span>
+          <span className="text-4xl font-bold tracking-tight tabular-nums text-[#14524B]">{money(deal.price)}</span>
           {deal.crossedOut !== null && (
             <span className="text-xl text-neutral-400 line-through decoration-neutral-400">{money(deal.crossedOut)}</span>
           )}
-          <span className="text-sm font-medium text-[#1F7A6F]">at {deal.store} ↗</span>
+          <span className="text-sm font-medium text-[#1F7A6F] underline decoration-[#1F7A6F]/30 underline-offset-4">at {deal.store}</span>
         </span>
       </a>
 
       <div className="mt-auto pt-4">
-        <div className="border-t border-black/10 pt-3">
+        <div className="border-t border-gray-200 pt-4">
           {deal.inRange ? (
             <p className="text-sm text-neutral-700">
-              <span className="text-2xl font-bold text-[#14524B]">Lowest price</span> Pick confirmed today
+              <span className="text-xl font-bold text-[#14524B]">Lowest price</span> Pick confirmed today
             </p>
           ) : (
             <p className="text-sm text-neutral-700">
-              <span className="text-2xl font-bold tabular-nums text-[#14524B]">{money(below)} below</span>{' '}
+              <span className="text-xl font-bold tabular-nums text-[#14524B]">{money(below)} below</span>{' '}
               what it usually sells for
             </p>
           )}
@@ -148,7 +148,7 @@ export function HolidayDealsHero({ fallback }: { fallback: ReactNode }) {
   if (state === 'none') return <>{fallback}</>;
   return (
     <div
-      className="rounded-2xl border border-black/10 bg-white/80 p-4 shadow-[0_2px_12px_rgba(0,0,0,0.06)] backdrop-blur-sm md:p-5"
+      className="rounded-xl border border-gray-200 bg-white p-4 md:p-5"
       // A finger has no "leave", so only a mouse holds the rotation.
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHeld(true)}
       onPointerLeave={() => setHeld(false)}
@@ -156,8 +156,7 @@ export function HolidayDealsHero({ fallback }: { fallback: ReactNode }) {
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHeld(false)}
     >
       <div className="mb-4 flex items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#07110F] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#8DEBDD]" aria-hidden="true" />
+        <span className="text-xs font-semibold text-neutral-900">
           {rotation[index]?.inRange ? 'Lowest price today' : 'Deal today'}
         </span>
         <span className="text-xs text-neutral-500">{checkedLabel(state.checkedAt, new Date())}</span>

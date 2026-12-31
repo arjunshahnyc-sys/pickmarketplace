@@ -70,7 +70,7 @@ interface ComparisonResultProps {
 const DEFAULT_LABELS = {
   sectionLabel: 'A real result',
   inputLabel: 'What you searched',
-  pickLabel: 'Its cheaper twin',
+  pickLabel: 'A cheaper one like it',
   whyLabel: 'What they share',
   /** {date} is replaced with the formatted checkedAt date. */
   footnote: 'Prices checked on {date}. Retailers change prices, so confirm at checkout.',
@@ -94,14 +94,6 @@ const checkedDateFormat = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
   timeZone: 'UTC',
 });
-
-function Stars({ rating }: { rating: number }) {
-  return (
-    <span className="text-yellow-500" aria-hidden="true">
-      {'★'.repeat(Math.min(5, Math.max(0, Math.round(rating))))}
-    </span>
-  );
-}
 
 function OfferPanel({
   offer,
@@ -131,25 +123,16 @@ function OfferPanel({
   const body = (
     <>
       <p
-        className={`text-[11px] font-semibold uppercase tracking-[0.15em] mb-3 ${
-          emphasized ? 'text-[#2A9D8F]' : 'text-neutral-500'
-        }`}
+        className={`mb-2 text-xs font-semibold ${emphasized ? 'text-[#1F7A6F]' : 'text-neutral-500'}`}
       >
         {label}
       </p>
       {/* Phones: a thumbnail-left row, since the two panels stack there.
           sm and up: image on top, kept squat so the whole card sits above
-          the fold on a laptop viewport. The savings chip overlays the image
-          on wide screens, pinned to the top-left corner like every card
-          chip on the site; on phones it sits on its own line above the row,
-          where it has the full panel width and never wraps (never both). */}
-      {chip && (
-        <span className="sm:hidden inline-flex mb-2 whitespace-nowrap bg-[#14524B] text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-sm">
-          {chip}
-        </span>
-      )}
+          the fold on a laptop viewport. The saving is plain text beside the
+          price, not a chip over the photo (2026-12-30). */}
       <div className="flex gap-3 sm:block">
-        <div className="relative shrink-0 w-24 h-24 sm:w-auto sm:h-auto sm:aspect-[3/2] rounded-xl overflow-hidden bg-gray-100 p-2 sm:p-3 sm:mb-3">
+        <div className="relative shrink-0 w-24 h-24 sm:w-auto sm:h-auto sm:aspect-[3/2] rounded-lg overflow-hidden bg-gray-100 p-2 sm:p-3 sm:mb-3">
           {showImage ? (
             <img
               src={offer.image}
@@ -162,11 +145,6 @@ function OfferPanel({
             <div className="absolute inset-0 flex items-center justify-center text-xs text-black/40">
               No image
             </div>
-          )}
-          {chip && (
-            <span className="hidden sm:inline-flex absolute top-2 left-2 bg-[#14524B] text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-sm">
-              {chip}
-            </span>
           )}
         </div>
         <div className="min-w-0 flex-1">
@@ -187,22 +165,20 @@ function OfferPanel({
           <h3 className="text-sm font-semibold text-neutral-900 leading-tight line-clamp-2">
             {offer.name}
           </h3>
-          <p
-            className={`mt-1.5 text-2xl font-bold tabular-nums ${
-              emphasized ? 'text-[#14524B]' : 'text-neutral-900'
-            }`}
-          >
-            <AnimatedAmount
-              to={offer.price}
-              active={countPrice}
-              format={(v) => `${symbol}${formatPrice(v, offer.currency)}`}
-            />
+          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
+            <span className={`text-2xl font-bold tabular-nums ${emphasized ? 'text-[#14524B]' : 'text-neutral-900'}`}>
+              <AnimatedAmount
+                to={offer.price}
+                active={countPrice}
+                format={(v) => `${symbol}${formatPrice(v, offer.currency)}`}
+              />
+            </span>
+            {chip && <span className="whitespace-nowrap text-sm font-semibold text-[#1F7A6F]">{chip}</span>}
           </p>
           {hasRating && (
-            <p className="mt-1 flex items-center gap-1 text-xs text-black/60">
-              <Stars rating={offer.rating as number} />
-              <span>{formatRating(offer.rating)}</span>
-              {offer.reviewCount ? <span>({offer.reviewCount.toLocaleString('en-US')})</span> : null}
+            <p className="mt-1 text-xs text-neutral-500">
+              Rated {formatRating(offer.rating)}
+              {offer.reviewCount ? ` (${offer.reviewCount.toLocaleString('en-US')} reviews)` : ''}
             </p>
           )}
         </div>
@@ -213,7 +189,7 @@ function OfferPanel({
   // No box of its own: the two offers sit directly on the card, told apart
   // by their labels and the arrow between them. (Each used to carry a
   // border, which put boxes inside a box; removed 2026-11-15.)
-  const panelClass = 'block rounded-xl p-1 transition duration-200';
+  const panelClass = 'block rounded-lg p-1 transition-colors duration-200';
   const linkedPanelClass = `${panelClass} hover:bg-gray-50`;
 
   // Filler never links anywhere: a placeholder URL is not a product page.
@@ -299,12 +275,12 @@ export default function ComparisonResult({ data, labels }: ComparisonResultProps
 
       <div
         ref={cardRef}
-        className="bg-white/80 backdrop-blur-sm border border-black/10 rounded-2xl p-4 md:p-5 shadow-[0_2px_12px_rgba(0,0,0,0.06)]"
+        className="rounded-xl border border-gray-200 bg-white p-4 md:p-5"
       >
         {/* The label never wraps; the query is what truncates on narrow
             screens (min-w-0 lets the flex child actually shrink). */}
         <div className="flex items-baseline justify-between gap-3 mb-4">
-          <p className="shrink-0 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.15em] text-neutral-500">
+          <p className="shrink-0 whitespace-nowrap text-xs font-semibold text-neutral-900">
             {sectionLabel}
           </p>
           {data.query && (
@@ -324,20 +300,20 @@ export default function ComparisonResult({ data, labels }: ComparisonResultProps
             placeholder={placeholder}
             countPrice={inView && !placeholder}
           />
-          <div className="flex sm:flex-col items-center justify-center text-[#2A9D8F]" aria-hidden="true">
-            <ArrowRight className="w-6 h-6 rotate-90 sm:rotate-0" />
+          <div className="flex sm:flex-col items-center justify-center text-neutral-400" aria-hidden="true">
+            <ArrowRight className="w-5 h-5 rotate-90 sm:rotate-0" />
           </div>
           <OfferPanel
             offer={data.pick}
             label={t.pickLabel}
-            chip={showSavings ? `Similar pick · ${savingsPercent}% less` : undefined}
+            chip={showSavings ? `${savingsPercent}% less` : undefined}
             emphasized
             placeholder={placeholder}
             countPrice={inView && !placeholder}
           />
         </div>
 
-        <div className="mt-3 pt-3 border-t border-black/10 flex flex-col md:flex-row md:items-baseline md:justify-between gap-2">
+        <div className="mt-4 flex flex-col gap-2 border-t border-gray-200 pt-4">
           {showSavings ? (
             <p className="text-sm text-neutral-700">
               <span className="text-2xl font-bold tabular-nums text-[#14524B]">
@@ -350,9 +326,7 @@ export default function ComparisonResult({ data, labels }: ComparisonResultProps
                   reserve
                 />
               </span>{' '}
-              <span className="ml-1 text-neutral-500">
-                {savingsPercent}% less than the product you searched
-              </span>
+              <span className="ml-1 text-neutral-500">on a similar product</span>
             </p>
           ) : sameCurrency ? (
             // Same currency but no saving: say nothing rather than invent one.
@@ -361,14 +335,12 @@ export default function ComparisonResult({ data, labels }: ComparisonResultProps
             <p className="text-sm text-neutral-500">Two prices, two currencies: compare them directly.</p>
           )}
           {(data.sharedSpecs.length > 0 || payoff) && (
-            <div className="md:text-right">
+            <div>
               {data.sharedSpecs.length > 0 && (
-                <p className="text-xs leading-relaxed text-[#14524B]">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide mr-1.5">
-                    {t.whyLabel}
-                  </span>
+                <p className="text-sm leading-relaxed text-neutral-600">
+                  <span className="font-semibold text-neutral-900">{t.whyLabel}:</span>{' '}
                   {/* Plain text, not a chip per spec. */}
-                  {data.sharedSpecs.join(' \u00b7 ')}
+                  {data.sharedSpecs.join(', ')}
                 </p>
               )}
               {/* The payoff sits directly under the chips in both layouts. */}
@@ -376,7 +348,7 @@ export default function ComparisonResult({ data, labels }: ComparisonResultProps
             </div>
           )}
         </div>
-        <p className="mt-2 text-[11px] text-neutral-500">
+        <p className="mt-3 text-xs text-neutral-500">
           {placeholder
             ? PLACEHOLDER_FOOTNOTE
             : example

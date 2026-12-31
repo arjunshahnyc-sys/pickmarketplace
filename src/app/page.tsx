@@ -28,7 +28,7 @@ import { TrustedBy } from '@/components/TrustedBy';
 import { HeroHeadline } from '@/components/HeroHeadline';
 import { HolidayDealsHero } from '@/components/HolidayDealsFeature';
 import { GlobalMarketplaceSection } from '@/components/GlobalMarketplaceSection';
-import { QuickPickHero } from '@/components/QuickPickHero';
+import { QuickPickNotice, QuickPickSection } from '@/components/QuickPickHero';
 import ComparisonResult, { type ComparisonResultData } from '@/components/ComparisonResult';
 import { enhanceProductsWithGroupInfo } from '@/lib/productGrouping';
 import { sortProducts } from '@/lib/sortResults';
@@ -588,15 +588,15 @@ export default function Home() {
         {/* On phones, once a search has run, the pitch (headline and
             paragraph) steps aside so the search box and the results are what
             fills the screen; from md up it stays. */}
-        {/* Quick Pick leads the page (owner, 2026-12-30): the extension's
-            release date and how it works come first, and the search sits
-            right under it. Once a search runs it steps aside. */}
-        {!hasSearched && <QuickPickHero searchId="search" />}
+        {/* Before a search the hero is the whole first screen (owner,
+            2026-12-02): .hero-fold in globals.css is the window's height
+            less the header, with the pitch centered in it. Quick Pick does
+            not sit above it (owner, 2026-12-30: "should be like a
+            notification and ad not on top of it"): its release date is a
+            notification in the corner, and its ad is a section further down. */}
+        {!hasSearched && <QuickPickNotice adId="quick-pick" />}
 
-        <section
-          id="search"
-          className={`max-w-5xl mx-auto px-6 pb-10 scroll-mt-24 ${hasSearched ? 'pt-5 md:pt-16' : 'pt-4 md:pt-8'}`}
-        >
+        <section className={`max-w-5xl mx-auto px-6 pb-10 ${hasSearched ? 'pt-5 md:pt-16' : 'hero-fold pt-12 md:pt-16'}`}>
           <div className={hasSearched ? '' : 'grid w-full gap-10 lg:grid-cols-12 lg:items-center'}>
             <motion.div
               initial={{ opacity: 0, y: -20 }}
@@ -605,28 +605,29 @@ export default function Home() {
               className={hasSearched ? 'max-w-2xl' : 'lg:col-span-6'}
             >
               {/* Hero Text First on Mobile, Search Second */}
-              {/* Smaller than Quick Pick's headline above it, which leads the page. */}
-              <HeroHeadline className={`text-4xl md:text-5xl font-bold tracking-tight leading-[1.08] text-[#14524B] max-w-[16ch] ${hasSearched ? 'hidden md:block' : ''}`}>
+              <HeroHeadline className={`text-5xl md:text-6xl font-bold tracking-tight leading-[1.08] text-[#14524B] max-w-[16ch] ${hasSearched ? 'hidden md:block' : ''}`}>
                 Find a cheaper product.
               </HeroHeadline>
-              <p className={`text-lg text-neutral-600 leading-relaxed max-w-xl mt-4 mb-6 ${hasSearched ? 'hidden md:block' : ''}`}>
-                Try anything.
-              </p>
 
               {/* Search Bar */}
-              <div className={hasSearched ? 'md:mt-8' : 'mt-8'}>
+              <div className={hasSearched ? 'md:mt-8' : 'mt-6'}>
                 <SearchBar onSearch={handleSearch} isLoading={isLoading} />
               </div>
 
               {/* Quick search hints */}
               {!hasSearched && (
-                <div className="mt-6 flex items-center gap-2.5 flex-wrap">
+                // Plain text links, not a row of pills (owner, 2026-12-30:
+                // the section looked "vibe coded"). "Try anything" is the
+                // line that used to sit under the headline.
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 md:mt-4 md:gap-y-1.5">
+                  <span className="text-sm text-neutral-500">Try anything:</span>
                   {['AirPods', 'Textbooks', 'Dorm Stuff', 'Skincare Dupes', 'Oversized Hoodie', 'Laptops', 'Mini Dresses'].map(
                     (term) => (
                       <button
                         key={term}
+                        type="button"
                         onClick={() => handleSearch(term)}
-                        className="min-h-11 md:min-h-0 rounded-full bg-gray-100 px-4 md:px-3.5 py-1.5 text-sm text-neutral-700 hover:bg-gray-200 active:scale-[0.97] transition-[background-color,scale] duration-200"
+                        className="min-h-11 md:min-h-0 text-sm font-medium text-neutral-700 underline decoration-gray-300 underline-offset-4 hover:text-[#1F7A6F] hover:decoration-[#1F7A6F] transition-colors"
                       >
                         {term}
                       </button>
@@ -671,6 +672,9 @@ export default function Home() {
         {/* Retailer strip: the page's one retailer list and one sourcing
             sentence (see the note in TrustedBy.tsx). */}
         {!hasSearched && <TrustedBy />}
+
+        {/* The Chrome extension's ad: how it works, playing by itself. */}
+        {!hasSearched && <QuickPickSection id="quick-pick" />}
 
         {/* One World, One Marketplace: the landed-cost value prop. Gated on
             the flag because it CLAIMS the capability; it appears the day

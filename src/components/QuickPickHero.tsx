@@ -1,14 +1,15 @@
 'use client';
 
-// Quick Pick, the Chrome extension (extension/), as the first thing on the
-// landing page (owner, 2026-12-30: "quick pick should become the focus.
-// emphasize the release date on january 1. and then add like a little ad on
-// how it works onto the page").
+// Quick Pick, the Chrome extension (extension/), on the landing page, in two
+// pieces (owner, 2026-12-30: "quick pick is out january 1st should be like a
+// notification and ad not on top of it"):
 //
-// Left: the release date as the headline. Right: the ad, a small model of a
-// store page that plays the three steps by itself (open a product page,
-// click Quick Pick, see the cheapest trusted price) and names each step
-// underneath as it happens.
+//   QuickPickNotice   the release date as a notification in the corner.
+//   QuickPickSection  the ad, a section under the search: the date and the
+//                     pitch beside a small model of a store page that plays
+//                     the three steps by itself (open a product page, click
+//                     Quick Pick, see the cheapest trusted price) and names
+//                     each step underneath as it happens.
 //
 // The date: before January 1, 2027 on the visitor's own clock the headline
 // says "is out January 1" with the days left; from that day it says "is out
@@ -29,7 +30,7 @@
 
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowDown, CupSoda, Headphones, MousePointer2, Pause, Play, Wind, type LucideIcon } from 'lucide-react';
+import { CupSoda, Headphones, MousePointer2, Pause, Play, Wind, X, type LucideIcon } from 'lucide-react';
 import { AnimatedAmount } from './AnimatedAmount';
 import { PickLogo } from './PickLogo';
 
@@ -229,12 +230,88 @@ function HowItWorksAd() {
   );
 }
 
-export function QuickPickHero({ searchId }: { searchId: string }) {
+const DISMISSED_KEY = 'pick-quick-pick-notice-closed';
+
+/**
+ * The release date as a notification: a small card that slides into the
+ * corner a moment after the page loads. It says the date, links down to the
+ * ad, and can be closed; closed, it stays away for the rest of the visit.
+ */
+export function QuickPickNotice({ adId }: { adId: string }) {
+  const release = useRelease();
+  const reduced = useReducedMotion();
+  const [closed, setClosed] = useState(true);
+  useEffect(() => {
+    // After the page has settled, so it arrives like a notification does.
+    const show = setTimeout(() => {
+      let was = false;
+      try {
+        was = sessionStorage.getItem(DISMISSED_KEY) === '1';
+      } catch {}
+      setClosed(was);
+    }, 1200);
+    return () => clearTimeout(show);
+  }, []);
+  const close = () => {
+    setClosed(true);
+    try {
+      sessionStorage.setItem(DISMISSED_KEY, '1');
+    } catch {}
+  };
+  const out = release?.out === true;
+
+  return (
+    <AnimatePresence>
+      {release && !closed && (
+        <motion.aside
+          key="notice"
+          aria-label={`${EXTENSION_NAME} announcement`}
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 16 }}
+          transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 28 }}
+          className="fixed bottom-4 left-4 right-4 z-40 flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-[0_12px_32px_rgba(0,0,0,0.16)] sm:left-auto sm:w-[22rem]"
+        >
+          <PickLogo size={36} className="mt-0.5 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium text-neutral-500">New from Pick</p>
+            <p className="font-heading text-base font-bold leading-snug text-neutral-900">
+              {EXTENSION_NAME} is out {out ? 'now.' : 'January 1.'}
+            </p>
+            <p className="mt-0.5 text-sm text-neutral-600">
+              {out
+                ? 'Our free Chrome extension.'
+                : `Our Chrome extension. ${release.days === 1 ? 'That is tomorrow.' : `${release.days} days to go.`}`}
+            </p>
+            <a
+              href={`#${adId}`}
+              onClick={close}
+              className="mt-2 inline-flex min-h-9 items-center text-sm font-semibold text-[#1F7A6F] underline decoration-[#1F7A6F]/30 underline-offset-4 hover:decoration-[#1F7A6F]"
+            >
+              See how it works
+            </a>
+          </div>
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close this announcement"
+            className="tap-grow relative -mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-gray-100 hover:text-neutral-900"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </motion.aside>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/** The ad: the date and the pitch beside the model that plays by itself. */
+export function QuickPickSection({ id }: { id: string }) {
   const release = useRelease();
   const out = release?.out === true;
 
   return (
-    <section className="mx-auto max-w-5xl px-6 pb-12 pt-10 md:pb-16 md:pt-16" aria-labelledby="quick-pick-title">
+    <section id={id} className="mx-auto max-w-5xl scroll-mt-24 px-6 pb-6 pt-14" aria-labelledby="quick-pick-title">
       <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
         <div className="lg:col-span-6">
           <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#1F7A6F]">
@@ -243,7 +320,7 @@ export function QuickPickHero({ searchId }: { searchId: string }) {
           </p>
           <h2
             id="quick-pick-title"
-            className="font-heading text-5xl font-bold leading-[1.05] tracking-tight text-neutral-900 md:text-6xl"
+            className="font-heading text-4xl font-bold leading-[1.08] tracking-tight text-neutral-900 md:text-5xl"
           >
             {EXTENSION_NAME} <span className="whitespace-nowrap">is out</span>{' '}
             <span className="whitespace-nowrap text-[#1F7A6F]">{out ? 'now.' : 'January 1.'}</span>
@@ -257,25 +334,16 @@ export function QuickPickHero({ searchId }: { searchId: string }) {
           <p className="mt-4 max-w-md text-lg leading-relaxed text-neutral-600">
             Only shows up when you ask. On any product page, click once and see if a store you can trust has it for less.
           </p>
-          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
-            {out && (
-              <a
-                href={STORE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-12 items-center rounded-xl bg-[#1F7A6F] px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-[#14524B]"
-              >
-                Add to Chrome, free
-              </a>
-            )}
+          {out && (
             <a
-              href={`#${searchId}`}
-              className="inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-[#1F7A6F] underline decoration-[#1F7A6F]/30 underline-offset-4 hover:decoration-[#1F7A6F]"
+              href={STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-7 inline-flex min-h-12 items-center rounded-xl bg-[#1F7A6F] px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-[#14524B]"
             >
-              {out ? 'Or search a product here' : 'Until then, search a product here'}
-              <ArrowDown className="h-4 w-4" aria-hidden="true" />
+              Add to Chrome, free
             </a>
-          </div>
+          )}
         </div>
 
         <div className="lg:col-span-6">

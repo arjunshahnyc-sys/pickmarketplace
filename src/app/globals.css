@@ -87,10 +87,12 @@ h1, h2, h3, h4, h5, h6 {
   border-radius: 2px;
 }
 
-/* The search box is a pill; the rule above would square it off while the
-   cursor is in it. */
+/* The search box keeps its own corners and its own focus ring (a teal
+   border, SearchBar.tsx); the rule above would square it off and draw a
+   second outline around it. */
 #pick-search:focus-visible {
-  border-radius: 9999px;
+  border-radius: 0.75rem;
+  outline: none;
 }
 
 /* High contrast focus for buttons and links */
@@ -491,6 +493,15 @@ input[type="text"]:hover:not(:focus):not(:disabled) {
   }
 }
 
+/* The landing page's hero fills the first screen: the window's height less
+   the header (72px and its border, Header.tsx). */
+.hero-fold {
+  min-height: calc(100vh - 73px);
+  min-height: calc(100svh - 73px);
+  display: flex;
+  align-items: center;
+}
+
 /* The first fold's example card while the day's deals are being fetched
    (HolidayDealsHero): in place, not seen. */
 html[data-sale="holiday-deals"] .holiday-deals-waits {
@@ -751,4 +762,20 @@ html[data-theme="dark"] .shimmer {
 }
 html[data-theme="dark"] input[type="text"]:hover:not(:focus):not(:disabled) {
   border-color: #4A5654;
+}
+
+/* The lens over the One World film (WorldFilm.tsx): darker at the edges,
+   and darker still where the captions sit, so white type always reads. */
+.world-film-shade {
+  background:
+    linear-gradient(to top, rgba(3, 9, 8, 0.88) 0%, rgba(3, 9, 8, 0) 46%),
+    radial-gradient(120% 90% at 60% 45%, rgba(3, 9, 8, 0) 55%, rgba(3, 9, 8, 0.7) 100%);
+}
+@media (min-width: 640px) {
+  .world-film-shade {
+    background:
+      linear-gradient(to right, rgba(3, 9, 8, 0.82) 0%, rgba(3, 9, 8, 0) 52%),
+      linear-gradient(to top, rgba(3, 9, 8, 0.6) 0%, rgba(3, 9, 8, 0) 30%),
+      radial-gradient(120% 90% at 62% 50%, rgba(3, 9, 8, 0) 55%, rgba(3, 9, 8, 0.7) 100%);
+  }
 }

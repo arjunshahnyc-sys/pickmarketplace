@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useSyncExternalStore, FormEvent } from 'react';
-import { ArrowRight, History, Search, X } from 'lucide-react';
+import { History, Search, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   clearSearchHistory,
@@ -82,7 +82,7 @@ export function SearchBar({ onSearch, isLoading = false }: SearchBarProps) {
           if (e.key === 'Escape') setOpen(false);
         }}
       >
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400 pointer-events-none" />
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500 pointer-events-none" aria-hidden="true" />
         <input
           id="pick-search"
           type="text"
@@ -98,13 +98,13 @@ export function SearchBar({ onSearch, isLoading = false }: SearchBarProps) {
           autoComplete="off"
           aria-controls={showRecent ? 'pick-recent-searches' : undefined}
           placeholder={placeholder}
-          className="h-14 md:h-16 w-full rounded-full bg-white pl-12 pr-16 text-base text-neutral-900 placeholder:text-transparent border border-transparent shadow-[0_2px_8px_rgba(0,0,0,0.12)] focus:outline-none focus:ring-2 focus:ring-[#2A9D8F] transition-shadow"
+          className="h-14 w-full rounded-xl bg-white pl-12 pr-28 text-base text-neutral-900 placeholder:text-transparent border border-gray-300 hover:border-gray-400 focus:border-[#1F7A6F] focus:outline-none focus:ring-2 focus:ring-[#1F7A6F]/25 transition-colors"
           disabled={isLoading}
         />
         {!query && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-12 right-16 flex items-center overflow-hidden text-base text-neutral-400"
+            className="pointer-events-none absolute inset-y-0 left-12 right-28 flex items-center overflow-hidden text-base text-neutral-500"
           >
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
@@ -122,14 +122,16 @@ export function SearchBar({ onSearch, isLoading = false }: SearchBarProps) {
         )}
         <button
           type="submit"
-          disabled={isLoading || !query.trim()}
-          aria-label="Search deals"
-          className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 md:h-12 md:w-12 rounded-full bg-[#2A9D8F] hover:bg-[#21867A] text-white flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          // Not dimmed while the box is empty (a washed-out button reads as
+          // broken); an empty search simply does nothing, see handleSubmit.
+          disabled={isLoading}
+          aria-label={isLoading ? 'Searching' : undefined}
+          className="absolute right-2 top-1/2 -translate-y-1/2 flex h-10 min-w-[5.5rem] items-center justify-center rounded-lg bg-[#1F7A6F] px-4 text-sm font-semibold text-white hover:bg-[#14524B] disabled:cursor-not-allowed transition-colors"
         >
           {isLoading ? (
             <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full spinner" />
           ) : (
-            <ArrowRight size={18} />
+            'Search'
           )}
         </button>
         {showRecent && (
@@ -141,7 +143,7 @@ export function SearchBar({ onSearch, isLoading = false }: SearchBarProps) {
             // pressed button no focus, which would close the list before
             // the click lands).
             onMouseDown={(e) => e.preventDefault()}
-            className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-white py-2 shadow-[0_8px_30px_rgba(0,0,0,0.14)] ring-1 ring-black/5"
+            className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-gray-200 bg-white py-2 shadow-[0_8px_24px_rgba(0,0,0,0.10)]"
           >
             <div className="flex items-center justify-between px-4 pb-1 pt-1">
               <span className="text-xs font-medium text-neutral-500">Recent searches</span>
