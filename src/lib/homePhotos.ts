@@ -33,13 +33,17 @@ const photo = (file: string, width: number, height: number, alt: string, subject
   subject,
 });
 
+/** The first frame of the hero video (HomePhotos.tsx), shown until it plays and when motion is off. */
 export const HERO_PHOTO = photo(
-  'hero-doorstep.jpg',
-  2400,
+  'hero-delivery-poster.jpg',
   1600,
-  'A cardboard parcel left at a blue front door.',
-  'A plain brown parcel on a front doorstep in daylight, or hands opening a plain box. No logos or labels readable. Leave the lower third calm: the example card sits over it.'
+  900,
+  'A person setting a cardboard parcel down on a doorstep.',
+  'The first frame of the hero video: a plain parcel being set down on a doorstep. No logos or labels readable.'
 );
+
+/** The hero video: a short, silent delivery clip. Stand-in stock footage from Pexels (homePhotoSources.md). */
+export const HERO_VIDEO = { src: '/videos/hero-delivery.mp4', width: 960, height: 540 };
 
 /** The three shots of "The price on the tag isn't the price at your door", in order. */
 export const DOORSTEP_PHOTOS = {

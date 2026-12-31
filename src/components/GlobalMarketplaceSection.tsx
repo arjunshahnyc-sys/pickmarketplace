@@ -12,6 +12,7 @@ import { motion } from 'motion/react';
 import { useReveal } from '@/lib/motion/useReveal';
 import { useDestination } from '@/contexts/DestinationContext';
 import DoorstepStory from './DoorstepStory';
+import WorldFilm from './WorldFilm';
 
 // The picker's order (the header uses the same one).
 const DESTINATIONS = ['US', 'CA', 'GB', 'DE', 'FR', 'AU', 'JP', 'IN'];
@@ -33,7 +34,9 @@ export function GlobalMarketplaceSection() {
   return (
     <motion.section {...reveal()} className="max-w-5xl mx-auto px-6 pt-14 pb-4" aria-labelledby="one-world-title">
       {/* The photographs on top (DoorstepStory.tsx), the claim and the
-          country picker under them, on one dark card. */}
+          country picker under them, then the One World film
+          (WorldFilm.tsx; owner, 2026-12-30: keep it, under the photos),
+          all on one dark card. */}
       <div className="overflow-hidden rounded-xl bg-[#07110F] text-white ring-1 ring-white/10">
         <DoorstepStory />
         <div className="p-6 md:flex md:items-end md:justify-between md:gap-10 md:p-8">
@@ -74,6 +77,9 @@ export function GlobalMarketplaceSection() {
               ))}
             </div>
           </div>
+        </div>
+        <div className="border-t border-white/10">
+          <WorldFilm home={home} />
         </div>
       </div>
     </motion.section>

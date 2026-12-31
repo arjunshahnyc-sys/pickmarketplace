@@ -1,6 +1,6 @@
 'use client';
 
-// The homepage's photographs around the search: the hero photo behind the
+// The homepage's pictures around the search: the hero video above the
 // example card, and the "Try anything" tiles. The files, their sizes and
 // their alt text live in lib/homePhotos.ts; they are stand-in stock
 // photographs until the owner supplies his own.
@@ -9,18 +9,46 @@
 // ratio (`fill`), so nothing moves when it loads; only the hero photo is
 // preloaded, the rest load lazily as they come near the screen.
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
-import { HERO_PHOTO, TRY_PHOTOS } from '@/lib/homePhotos';
+import { useReducedMotion } from 'motion/react';
+import { Pause, Play } from 'lucide-react';
+import { HERO_PHOTO, HERO_VIDEO, TRY_PHOTOS } from '@/lib/homePhotos';
 
 /** Pick sells and ships nothing: said wherever a photo shows a parcel. */
 export const SHIPS_FROM_STORE = 'Orders ship from the store you buy from. Pick does not sell or ship anything.';
 
-/** The hero photo, with the example card laid over its lower edge. */
+/**
+ * The hero: a short, silent delivery video over the example card (owner,
+ * 2026-12-30: the photo with the card laid over it "looks chopped", use a
+ * delivery video). The first frame is an image, so the box is never empty;
+ * the video itself is fetched only once the page has loaded, and not at
+ * all for a visitor who asked for no motion. It loops, so it has a pause
+ * button.
+ */
 export function HeroPhoto({ children }: { children: ReactNode }) {
+  const reduced = useReducedMotion();
+  const video = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  // Once it has played, the video stays in view when paused.
+  const [started, setStarted] = useState(false);
+
+  useEffect(() => {
+    const el = video.current;
+    if (!el || reduced) return;
+    el.play().catch(() => {});
+  }, [reduced]);
+
+  const toggle = () => {
+    const el = video.current;
+    if (!el) return;
+    if (el.paused) el.play().catch(() => {});
+    else el.pause();
+  };
+
   return (
     <div>
-      <div className="relative aspect-[3/2] overflow-hidden rounded-2xl bg-gray-100">
+      <div className="relative aspect-video overflow-hidden rounded-2xl bg-gray-100">
         <Image
           src={HERO_PHOTO.src}
           alt={HERO_PHOTO.alt}
@@ -29,10 +57,40 @@ export function HeroPhoto({ children }: { children: ReactNode }) {
           sizes="(min-width: 1024px) 480px, calc(100vw - 48px)"
           className="object-cover"
         />
+        {!reduced && (
+          <>
+            <video
+              ref={video}
+              muted
+              loop
+              playsInline
+              preload="none"
+              aria-hidden="true"
+              tabIndex={-1}
+              width={HERO_VIDEO.width}
+              height={HERO_VIDEO.height}
+              onPlaying={() => {
+                setPlaying(true);
+                setStarted(true);
+              }}
+              onPause={() => setPlaying(false)}
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${started ? 'opacity-100' : 'opacity-0'}`}
+            >
+              <source src={HERO_VIDEO.src} type="video/mp4" />
+            </video>
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={playing ? 'Pause the video' : 'Play the video'}
+              className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            >
+              {playing ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+            </button>
+          </>
+        )}
       </div>
-      {/* The card is a solid panel, so its text never sits on the photo. */}
-      <div className="relative z-10 -mt-5 px-3 sm:-mt-6 sm:px-5">{children}</div>
-      <p className="mt-3 px-3 text-xs text-neutral-500 sm:px-5">{SHIPS_FROM_STORE}</p>
+      <p className="mt-2 text-xs text-neutral-500">{SHIPS_FROM_STORE}</p>
+      <div className="mt-4">{children}</div>
     </div>
   );
 }

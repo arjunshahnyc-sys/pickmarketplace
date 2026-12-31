@@ -6,7 +6,7 @@ Replace any of them by saving a photograph under the same file name in public/im
 
 | File | Source |
 |---|---|
-| hero-doorstep.jpg | https://www.pexels.com/photo/6170463/ |
+| hero-delivery-poster.jpg and public/videos/hero-delivery.mp4 | https://www.pexels.com/video/8926528/ |
 | door-1-warehouse.jpg | https://www.pexels.com/photo/5775099/ |
 | door-2-transit.jpg | https://www.pexels.com/photo/6170458/ |
 | door-3-front-door.jpg | https://www.pexels.com/photo/6017739/ |
