@@ -8,6 +8,10 @@
 // is open (closed ones are `hidden`), so search engines still find all of
 // them here. A hidden tile's photo is lazy and does not load, so a closed
 // category costs nothing.
+//
+// `folded` (2026-12-30): when PickBot leads the page, the whole menu sits
+// under it behind one row that opens it. The links are in the HTML then
+// too, for the same reason.
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -43,8 +47,10 @@ const ICONS: Record<string, LucideIcon> = {
 
 const idOf = (category: string) => category.replace(/\s+/g, '-');
 
-export function CompareCategoryBrowser({ groups }: { groups: CompareGroup[] }) {
+export function CompareCategoryBrowser({ groups, folded = false }: { groups: CompareGroup[]; folded?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
+  // Whether the menu itself is showing. Always, unless the page folds it.
+  const [shown, setShown] = useState(!folded);
   const panelRef = useRef<HTMLDivElement>(null);
   const picked = useRef(false);
 
@@ -53,7 +59,12 @@ export function CompareCategoryBrowser({ groups }: { groups: CompareGroup[] }) {
     const fromHash = () => {
       const hash = decodeURIComponent(window.location.hash.slice(1));
       const match = groups.find((g) => idOf(g.category) === hash);
-      if (match) setOpen(match.category);
+      if (match) {
+        setOpen(match.category);
+        setShown(true);
+      }
+      // The page's "Browse checked products" link (#browse) unfolds the menu.
+      if (hash === 'browse') setShown(true);
     };
     fromHash();
     window.addEventListener('hashchange', fromHash);
@@ -75,8 +86,30 @@ export function CompareCategoryBrowser({ groups }: { groups: CompareGroup[] }) {
     window.history.replaceState(null, '', next ? `#${idOf(next)}` : window.location.pathname);
   };
 
+  const total = groups.reduce((sum, group) => sum + group.entries.length, 0);
+
   return (
     <div>
+      {folded && (
+        <>
+          {/* One large line and one underlined button, not a box (owner's
+              reference, 2026-12-30). */}
+          <h2 className="max-w-[18ch] text-4xl font-medium leading-[1.06] tracking-tight text-neutral-900 md:text-6xl">
+            Cheaper alternatives to popular products.
+          </h2>
+          <button
+            type="button"
+            onClick={() => setShown((now) => !now)}
+            aria-expanded={shown}
+            aria-controls="compare-catalog"
+            className="mt-6 inline-flex min-h-11 items-center gap-1.5 text-base font-medium text-neutral-900 underline decoration-neutral-400 underline-offset-[6px] transition-colors hover:decoration-[#2A9D8F] md:text-lg"
+          >
+            {shown ? 'Hide' : 'Browse'} the {total} products Pick has checked
+            <ChevronDown className={`h-5 w-5 shrink-0 transition-transform duration-200 ${shown ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+        </>
+      )}
+      <div id="compare-catalog" hidden={!shown} className={folded ? 'mt-8' : undefined}>
       <ul className="grid grid-cols-2 gap-3" aria-label="Kinds of product">
         {groups.map((group) => {
           const Icon = ICONS[group.category] ?? Sparkles;
@@ -88,7 +121,7 @@ export function CompareCategoryBrowser({ groups }: { groups: CompareGroup[] }) {
                 onClick={() => pick(group.category)}
                 aria-expanded={isOpen}
                 aria-controls={`cat-${idOf(group.category)}`}
-                className={`tap-grow group flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition md:p-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2A9D8F] ${
+                className={`tap-grow relative group flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition md:p-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2A9D8F] ${
                   isOpen
                     ? 'border-[#2A9D8F] bg-[#E8F5F3] shadow-sm'
                     : 'border-black/10 bg-white hover:-translate-y-0.5 hover:border-[#2A9D8F] hover:shadow-md'
@@ -127,7 +160,11 @@ export function CompareCategoryBrowser({ groups }: { groups: CompareGroup[] }) {
             hidden={open !== group.category}
             className="mt-8"
           >
-            <h2 className="mb-3 text-xl font-semibold text-neutral-900">{group.label}</h2>
+            {folded ? (
+              <h3 className="mb-3 text-xl font-semibold text-neutral-900">{group.label}</h3>
+            ) : (
+              <h2 className="mb-3 text-xl font-semibold text-neutral-900">{group.label}</h2>
+            )}
             {/* Picture tiles. The photo comes from /api/compare-thumb, which
                 looks it up only when a tile comes into view (see that route
                 for the cost model); the name under it is static. */}
@@ -163,6 +200,7 @@ export function CompareCategoryBrowser({ groups }: { groups: CompareGroup[] }) {
             </ul>
           </section>
         ))}
+      </div>
       </div>
     </div>
   );

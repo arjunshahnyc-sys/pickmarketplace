@@ -3,7 +3,7 @@
 // The extension-era routes (/api/search, /api/ask, /api/similar) that shared
 // this module were removed along with the browser extension.
 
-import { searchGoogleShoppingAPI, buildRetailerDeepLinks, type FeedMarket } from './scrapers';
+import { searchGoogleShoppingAPI, buildRetailerDeepLinks, type FeedMarket, type SearchOptions } from './scrapers';
 import { toAffiliateUrl } from './affiliate';
 import { buildClickUrl, buildDealCheckUrl, buildItemUrl, buildSizeCheckUrl } from './outbound';
 import { getRetailerTrust } from './retailerTrust';
@@ -62,18 +62,30 @@ const CACHE_EVICTION_COUNT = 20;
  * still one paid search per market, with the size added to the text sent,
  * cached under its own key. Everything else (relevance, chips, store links)
  * keeps working from the shopper's own words.
+ *
+ * `options.anyTitle` keeps every row Google returns (lib/scrapers.ts
+ * SearchOptions): PickBot's search for alternatives, and nothing else.
+ * Cached under its own key, so the site's search for the same words is
+ * never handed the wider answer.
  */
 export async function performLiveSearch(
   q: string,
   extraMarkets: FeedMarket[] = [],
-  size?: SizeChoice
+  size?: SizeChoice,
+  options: SearchOptions = {}
 ): Promise<LiveSearchData> {
   const markets = Array.from(new Set(extraMarkets)).sort();
   const baseKey =
     markets.length === 0
       ? q.toLowerCase().trim()
       : `${q.toLowerCase().trim()}|${markets.join(',')}`;
-  const key = size ? `${baseKey}|size:${size.kind}:${size.size}` : baseKey;
+  const sizedKey = size ? `${baseKey}|size:${size.kind}:${size.size}` : baseKey;
+  // The any-title answer is kept under a key no typed search can make: a
+  // search's own text is trimmed, so it never starts with a line break.
+  // (With the mark at the end, the text "hair styler|any-title" typed into
+  // the site's search was handed PickBot's unfiltered answer, and the
+  // other way round.)
+  const key = options.anyTitle ? `\nany-title|${sizedKey}` : sizedKey;
   const sentQuery = size ? withSize(q, size.size) : q;
 
   const cached = cache.get(key);
@@ -100,8 +112,8 @@ export async function performLiveSearch(
 
   // Search every market's feed in parallel (the US feed first).
   const [googleSearch, ...extraSearches] = await Promise.all([
-    searchGoogleShoppingAPI(q, 'us', sentQuery),
-    ...markets.map((m) => searchGoogleShoppingAPI(q, m, sentQuery)),
+    searchGoogleShoppingAPI(q, 'us', sentQuery, options),
+    ...markets.map((m) => searchGoogleShoppingAPI(q, m, sentQuery, options)),
   ]);
   const allSourcesFailed = Boolean(
     googleSearch.sourceError && extraSearches.every((s) => s.sourceError)

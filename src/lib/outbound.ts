@@ -23,7 +23,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isCommissionExcluded } from './affiliate';
 import { collapse, registrableDomain, splitSellerSuffix } from './trust/identity';
-import { resolveMerchant } from './trust/registry';
+import { domainSignal, resolveMerchant } from './trust/registry';
 import { parseTypicalRange } from './holidayDeal';
 import { serperFetch } from './serperReplay';
 import { isSizeKind, isValidSize, type SizeKind } from './sizeSearch';
@@ -50,10 +50,18 @@ export interface ClickParams {
    * issued before it existed (cached searches, ISR pages) still verify.
    */
   title?: string;
+  /**
+   * Set on links the shopping assistant issues (lib/assistant). The
+   * redirect then goes only to a page on the store's own registered
+   * domain: a looked-up page anywhere else is dropped for the fallback.
+   */
+  strict?: boolean;
 }
 
 function sign(p: ClickParams, secret: string): string {
-  return createHmac('sha256', secret)
+  // A strict link is signed under its own key, so the flag cannot be added
+  // to, or taken off, a link Pick issued without it.
+  return createHmac('sha256', p.strict ? `${secret}:strict` : secret)
     // The title joins the signed payload only when present, so a link
     // issued without one keeps the signature it was issued with.
     .update([p.pid, p.retailer, p.market, p.fallback, ...(p.title ? [p.title] : [])].join('\n'))
@@ -72,7 +80,7 @@ function sign(p: ClickParams, secret: string): string {
  *
  * `product.url` must be the raw link, before affiliate wrapping.
  */
-export function buildClickUrl(product: Product): string | undefined {
+export function buildClickUrl(product: Product, options: { strict?: boolean } = {}): string | undefined {
   const secret = process.env.AUTH_SECRET;
   if (!secret || !product.googleProductId) return undefined;
   if (!/^https?:\/\//i.test(product.url)) return undefined;
@@ -86,6 +94,7 @@ export function buildClickUrl(product: Product): string | undefined {
     market,
     fallback: product.url,
     title: product.name || undefined,
+    ...(options.strict ? { strict: true } : {}),
   };
   const qs = new URLSearchParams({
     pid: p.pid,
@@ -93,6 +102,7 @@ export function buildClickUrl(product: Product): string | undefined {
     m: p.market,
     u: p.fallback,
     ...(p.title ? { t: p.title } : {}),
+    ...(p.strict ? { a: '1' } : {}),
     s: sign(p, secret),
   });
   return `/api/out?${qs.toString()}`;
@@ -109,12 +119,24 @@ export function verifyClickParams(search: URLSearchParams): ClickParams | null {
   if (!secret || !pid || !retailer || !market || !fallback || !sig) return null;
 
   const title = search.get('t') || undefined;
-  const p: ClickParams = { pid, retailer, market, fallback, ...(title ? { title } : {}) };
+  const strict = search.get('a') === '1';
+  const p: ClickParams = { pid, retailer, market, fallback, ...(title ? { title } : {}), ...(strict ? { strict } : {}) };
   const expected = Buffer.from(sign(p, secret));
   const given = Buffer.from(sig);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
   if (!/^https?:\/\//i.test(fallback)) return null;
   return p;
+}
+
+/**
+ * Whether a URL is a page on this store's own registered domain (the trust
+ * registry's list for it). False for a store the registry does not know,
+ * for any other host, and for anything that is not https.
+ */
+export function onMerchantDomain(url: string, retailer: string, market: string): boolean {
+  if (!/^https:\/\//i.test(url)) return false;
+  const entry = resolveMerchant(retailer, market);
+  return entry ? domainSignal(url, entry) === 'match' : false;
 }
 
 // ─── Signed size-check URLs ────────────────────────────────────────────────

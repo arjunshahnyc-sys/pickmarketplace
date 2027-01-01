@@ -95,6 +95,12 @@ h1, h2, h3, h4, h5, h6 {
   outline: none;
 }
 
+/* PickBot's box (PickBot.tsx) likewise: it is a pill with its own ring. */
+#pickbot-input:focus-visible {
+  border-radius: 9999px;
+  outline: none;
+}
+
 /* High contrast focus for buttons and links */
 button:focus-visible,
 a:focus-visible,
@@ -551,6 +557,83 @@ input[type="text"]:hover:not(:focus):not(:disabled) {
   .price-flight-carried {
     transition: none;
   }
+}
+
+/* PickBot's first screen on /compare (PickBot.tsx): product photographs
+   in a mat, like a framed picture on the page, with room under it for the
+   two links that follow. */
+.pickbot-mat {
+  padding: 8px;
+  border-radius: 3px;
+  background: #FFFFFF;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.05),
+    0 2px 4px rgba(0, 0, 0, 0.05),
+    0 30px 70px -30px rgba(0, 0, 0, 0.35);
+}
+@media (min-width: 768px) {
+  .pickbot-mat {
+    padding: 22px;
+  }
+}
+html[data-theme="dark"] .pickbot-mat {
+  background: #171C1B;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 30px 70px -30px rgba(0, 0, 0, 0.8);
+}
+.pickbot-hero {
+  min-height: clamp(30rem, calc(100vh - 73px - 11rem), 46rem);
+  min-height: clamp(30rem, calc(100svh - 73px - 11rem), 46rem);
+}
+/* Once a chat starts the picture is close to the whole screen (taller on
+   a short one, so a product card fits): the answers scroll inside it and
+   the pill to type in stays at the bottom. */
+.pickbot-hero-chat {
+  height: max(calc(100vh - 73px - 7rem), 40rem);
+  height: max(calc(100svh - 73px - 7rem), 40rem);
+}
+/* The pill to type in: glass on the photograph, in both themes. */
+#pickbot-input {
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+#pickbot-input::placeholder {
+  color: rgba(255, 255, 255, 0.82);
+}
+#pickbot-input:focus,
+#pickbot-input:hover:not(:focus):not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.26);
+  box-shadow: none;
+}
+/* The wash over the photographs: darker on the left, where the heading
+   and the box sit, and light on the right so the product shows. */
+.pickbot-shade {
+  background:
+    linear-gradient(to right, rgba(5, 14, 12, 0.8) 0%, rgba(5, 14, 12, 0.52) 48%, rgba(5, 14, 12, 0.12) 100%),
+    linear-gradient(to top, rgba(5, 14, 12, 0.45) 0%, rgba(5, 14, 12, 0) 40%);
+}
+/* On a phone the type runs the full width, at the bottom of the screen;
+   the product shows above it. */
+@media (max-width: 767px) {
+  .pickbot-shade {
+    background: linear-gradient(to top, rgba(5, 14, 12, 0.84) 0%, rgba(5, 14, 12, 0.6) 55%, rgba(5, 14, 12, 0.15) 100%);
+  }
+}
+/* White type straight on a photograph: a soft shadow keeps it readable on
+   the pale ones. */
+.pickbot-ink {
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.55), 0 0 2px rgba(0, 0, 0, 0.35);
+}
+/* During a chat the photograph holds still behind the answers. */
+.pickbot-shade-chat {
+  background: rgba(5, 14, 12, 0.82);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 
 /* The first fold's example card while the day's deals are being fetched

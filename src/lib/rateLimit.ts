@@ -65,6 +65,11 @@ export const RATE_LIMITS = {
   // Visit counter (/api/visit): a browser reports at most once per page
   // load, so this only stops something hammering the counter.
   visit: { name: 'visit', limit: 20, windowMs: 60 * 1000 },
+  // Shopping assistant (/api/assistant): a free first net in front of the
+  // real limits, which are counted in the database (lib/assistant/limits.ts:
+  // 10 a minute, 50 a day). This one only keeps a flood from one address
+  // from reaching the database or the bot check at all.
+  assistant: { name: 'assistant', limit: 30, windowMs: 60 * 1000 },
 } satisfies Record<string, RateLimitRule>;
 
 interface Bucket {

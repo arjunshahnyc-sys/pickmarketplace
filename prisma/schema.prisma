@@ -90,3 +90,26 @@ model DailyStat {
 
   @@id([day, metric])
 }
+
+// Shopping assistant (2026-12-08): shared counters for its rate limits and
+// daily caps, and a cache of answers (lib/assistant/counters.ts). A counter
+// key is "ip:<daily keyed hash>", "sid:<session id>" or "global:<what>";
+// a cache key is a SHA-256 of the question. No IP address, no message text
+// and no conversation is stored in either table.
+model AssistantCounter {
+  key       String
+  bucket    String
+  count     Int      @default(0)
+  updatedAt DateTime @default(now())
+
+  @@id([key, bucket])
+  @@index([updatedAt])
+}
+
+model AssistantCache {
+  key       String   @id
+  value     Json
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}

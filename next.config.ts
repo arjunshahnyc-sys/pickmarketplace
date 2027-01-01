@@ -11,11 +11,14 @@ const contentSecurityPolicy = [
   // Dev additions: eval for HMR, va.vercel-scripts.com for the Vercel
   // Analytics DEBUG script (production analytics is same-origin under
   // /_vercel/insights and needs no exception).
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval' https://va.vercel-scripts.com" : ""}`,
+  // challenges.cloudflare.com: the Turnstile bot check in front of the
+  // shopping assistant on /compare (script here, its frame in frame-src).
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${isDev ? " 'unsafe-eval' https://va.vercel-scripts.com" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https: data: blob:",
   `connect-src 'self'${isDev ? " ws:" : ""}`,
   "font-src 'self' data:",
+  "frame-src https://challenges.cloudflare.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

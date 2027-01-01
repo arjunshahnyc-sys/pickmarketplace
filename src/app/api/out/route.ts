@@ -1,7 +1,7 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { bumpStat } from "@/lib/dailyStats";
 import { toAffiliateUrl } from "@/lib/affiliate";
-import { resolveMerchantUrl, verifyClickParams } from "@/lib/outbound";
+import { onMerchantDomain, resolveMerchantUrl, verifyClickParams } from "@/lib/outbound";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rateLimit";
 import { refreshSearchBudget, spendingPaused } from "@/lib/searchBudget";
 
@@ -50,5 +50,8 @@ export async function GET(req: NextRequest) {
   if (await spendingPaused()) return redirect(fallback);
 
   const resolved = await resolveMerchantUrl(params.pid, params.retailer, params.market, params.title);
-  return redirect(resolved ? toAffiliateUrl(resolved, source) : fallback);
+  // A link the shopping assistant issued goes only to the store's own
+  // registered domain; a looked-up page anywhere else is not followed.
+  const usable = resolved && (!params.strict || onMerchantDomain(resolved, params.retailer, params.market)) ? resolved : null;
+  return redirect(usable ? toAffiliateUrl(usable, source) : fallback);
 }

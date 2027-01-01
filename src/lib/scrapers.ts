@@ -268,8 +268,12 @@ export function resaleShare(rows: unknown): number {
   return resale / rows.length;
 }
 
-/** How many different trusted stores an answer names for the search (rows that pass the relevance filter). */
-export function trustedStoreCount(rows: unknown, query: string, market: FeedMarket = 'us'): number {
+/**
+ * How many different trusted stores an answer names for the search (rows
+ * that pass the relevance filter, unless `anyTitle` says the search is not
+ * held to it: see SearchOptions).
+ */
+export function trustedStoreCount(rows: unknown, query: string, market: FeedMarket = 'us', anyTitle = false): number {
   if (!Array.isArray(rows)) return 0;
   const country = FEED_MARKETS[market].country;
   const stores = new Set<string>();
@@ -277,7 +281,7 @@ export function trustedStoreCount(rows: unknown, query: string, market: FeedMark
     if (!row || typeof row !== 'object') continue;
     const { source, title } = row as { source?: unknown; title?: unknown };
     if (typeof source !== 'string' || typeof title !== 'string') continue;
-    if (!isRelevantResult(title, query)) continue;
+    if (!anyTitle && !isRelevantResult(title, query)) continue;
     if (getRetailerTrust(source, { market: country }).level === 'verified') stores.add(source.trim().toLowerCase());
   }
   return stores.size;
@@ -287,13 +291,37 @@ export function trustedStoreCount(rows: unknown, query: string, market: FeedMark
  * Whether an answer is Google's resale page and worth asking for again:
  * mostly second-hand rows, and too few trusted stores for the search.
  */
-export function isResaleAnswer(rows: unknown, query: string, market: FeedMarket = 'us'): boolean {
+export function isResaleAnswer(rows: unknown, query: string, market: FeedMarket = 'us', anyTitle = false): boolean {
   return (
     Array.isArray(rows) &&
     rows.length >= RESALE_ANSWER_MIN_ROWS &&
     resaleShare(rows) >= RESALE_ANSWER_SHARE &&
-    trustedStoreCount(rows, query, market) < RESALE_ANSWER_ENOUGH_STORES
+    trustedStoreCount(rows, query, market, anyTitle) < RESALE_ANSWER_ENOUGH_STORES
   );
+}
+
+/** How one search differs from the site's ordinary one. */
+export interface SearchOptions {
+  /**
+   * Keep every row Google returns, whatever its title says. The ordinary
+   * search keeps a row only when its title repeats at least half of the
+   * search's words, which is right when the search names a product. It is
+   * wrong for a description of a kind of product: PickBot's search for
+   * alternatives is a phrase such as "smartwatch with health tracking and
+   * heart rate monitor", and no store titles a watch that way. On
+   * 2026-12-31 that search came back with 16 verified-store rows (Galaxy
+   * Watch8, Garmin Venu 3S, Fitbit Sense) and the filter removed all 40
+   * rows. What such a search returns is judged afterwards, row by row
+   * (lib/assistant/candidates.ts) and by the model that picks among them.
+   */
+  anyTitle?: boolean;
+  /**
+   * Called once for every request this search sends to the paid service:
+   * the first, and each repeat after a resale answer. PickBot counts its
+   * own share of the day's searches with it (lib/assistant/pipeline.ts).
+   * Not called when a cached answer is returned.
+   */
+  onPaidRequest?: () => void;
 }
 
 export async function searchGoogleShoppingAPI(
@@ -302,8 +330,10 @@ export async function searchGoogleShoppingAPI(
   // The text actually sent, when it differs from the shopper's query: a
   // size search sends "hoodie size XL" (lib/sizeSearch.ts) while relevance
   // and fallback links keep judging by "hoodie".
-  sentQuery: string = query
+  sentQuery: string = query,
+  options: SearchOptions = {}
 ): Promise<ScraperResult> {
+  const anyTitle = options.anyTitle === true;
   const products: Product[] = [];
   const apiKey = process.env.SERPER_API_KEY;
   const marketInfo = FEED_MARKETS[market];
@@ -315,6 +345,7 @@ export async function searchGoogleShoppingAPI(
 
   try {
     const ask = async (): Promise<{ items: unknown[] } | { status: number }> => {
+      options.onPaidRequest?.();
       const response = await withTimeout(
         serperFetch(
           'shopping',
@@ -348,10 +379,10 @@ export async function searchGoogleShoppingAPI(
     // A saved answer (work on this machine) is the same answer however
     // often it is asked for, so only a live call is repeated.
     const live = replayMode() === 'off' || replayMode() === 'refresh';
-    for (let retry = 0; live && retry < MAX_RESALE_RETRIES && isResaleAnswer(items, query, market); retry += 1) {
+    for (let retry = 0; live && retry < MAX_RESALE_RETRIES && isResaleAnswer(items, query, market, anyTitle); retry += 1) {
       if (Date.now() - started > RESALE_RETRY_BUDGET_MS) break;
       console.warn(
-        `[Serper] resale answer for "${sentQuery}" (${Math.round(resaleShare(items) * 100)}% resale rows, ${trustedStoreCount(items, query, market)} trusted stores), asking again (${retry + 1}/${MAX_RESALE_RETRIES})`
+        `[Serper] resale answer for "${sentQuery}" (${Math.round(resaleShare(items) * 100)}% resale rows, ${trustedStoreCount(items, query, market, anyTitle)} trusted stores), asking again (${retry + 1}/${MAX_RESALE_RETRIES})`
       );
       let again: Awaited<ReturnType<typeof ask>>;
       try {
@@ -362,8 +393,8 @@ export async function searchGoogleShoppingAPI(
       }
       if ('status' in again) break;
       // The better answer names more trusted stores; between equals, fewer resale rows.
-      const had = trustedStoreCount(items, query, market);
-      const has = trustedStoreCount(again.items, query, market);
+      const had = trustedStoreCount(items, query, market, anyTitle);
+      const has = trustedStoreCount(again.items, query, market, anyTitle);
       if (has > had || (has === had && resaleShare(again.items) < resaleShare(items))) items = again.items;
     }
 
@@ -377,7 +408,7 @@ export async function searchGoogleShoppingAPI(
       const reviewCount = item.ratingCount;
 
       // Relevance filtering: check if product title matches query
-      if (!isRelevantResult(name, query)) {
+      if (!anyTitle && !isRelevantResult(name, query)) {
         continue; // Skip irrelevant results
       }
 
