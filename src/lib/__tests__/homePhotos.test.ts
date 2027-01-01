@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EXAMPLE_LINES, EXAMPLE_TOTAL } from '../../components/DoorstepStory';
+import { EXAMPLE_LINES, EXAMPLE_TOTAL, PICKUP_AT, pickedAt, totalAt } from '../../components/PriceFlight';
 import { ALL_HOME_PHOTOS, TRY_PHOTOS } from '../homePhotos';
 
 // The homepage's photographs are files the owner supplies under fixed
@@ -61,5 +61,24 @@ describe('homepage photographs', () => {
   it('the example order adds up', () => {
     expect(EXAMPLE_LINES.map((l) => l.label)).toEqual(['Item price', 'Shipping', 'Import duty', 'Tax']);
     expect(EXAMPLE_TOTAL).toBe(EXAMPLE_LINES.reduce((sum, l) => sum + l.amount, 0));
+  });
+
+  it('the plane picks the costs up in order and lands on the total', () => {
+    expect(PICKUP_AT.length).toBe(EXAMPLE_LINES.length);
+    expect(totalAt(0)).toBe(0);
+    expect(pickedAt(0)).toBe(0);
+    // Just past the first stop it carries the item price and nothing else.
+    expect(pickedAt(PICKUP_AT[0] + 0.05)).toBe(1);
+    expect(totalAt(PICKUP_AT[0] + 0.05)).toBe(120);
+    expect(totalAt(PICKUP_AT[1] + 0.05)).toBe(134);
+    expect(totalAt(PICKUP_AT[2] + 0.05)).toBe(143);
+    expect(pickedAt(1)).toBe(EXAMPLE_LINES.length);
+    expect(totalAt(1)).toBe(EXAMPLE_TOTAL);
+    // It only ever goes up.
+    let last = 0;
+    for (let p = 0; p <= 1; p += 0.01) {
+      expect(totalAt(p)).toBeGreaterThanOrEqual(last);
+      last = totalAt(p);
+    }
   });
 });

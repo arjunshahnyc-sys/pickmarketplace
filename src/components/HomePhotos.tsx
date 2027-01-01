@@ -17,9 +17,6 @@ import { Pause, Play } from 'lucide-react';
 import { HERO_PHOTO, HERO_VIDEO, TRY_PHOTOS } from '@/lib/homePhotos';
 import { HERO_PAIRS, HERO_PAIRS_CHECKED, heroPairAt, heroPairPrice, heroPairSaving } from '@/lib/heroPairs';
 
-/** Pick sells and ships nothing: said wherever a photo shows a parcel (DoorstepStory.tsx). */
-export const SHIPS_FROM_STORE = 'Orders ship from the store you buy from. Pick does not sell or ship anything.';
-
 /**
  * The card over the hero video: the product people know with its price,
  * then a cheaper one like it (lib/heroPairs.ts). It is what makes the

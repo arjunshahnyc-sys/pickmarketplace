@@ -536,6 +536,23 @@ input[type="text"]:hover:not(:focus):not(:disabled) {
   }
 }
 
+/* The drawn flight (PriceFlight.tsx): a cost dims and settles once the
+   plane has picked it up, and the carried tag changes color on arrival. */
+.price-flight-pill {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.price-flight-carried {
+  transition: fill 0.3s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .price-flight-pill,
+  .price-flight-carried {
+    transition: none;
+  }
+}
+
 /* The first fold's example card while the day's deals are being fetched
    (HolidayDealsHero): in place, not seen. */
 html[data-sale="holiday-deals"] .holiday-deals-waits {

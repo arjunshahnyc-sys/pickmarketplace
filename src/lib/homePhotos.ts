@@ -58,31 +58,6 @@ export const HERO_VIDEO = {
   height: 720,
 };
 
-/** The three shots of "The price on the tag isn't the price at your door", in order. */
-export const DOORSTEP_PHOTOS = {
-  warehouse: photo(
-    'door-1-warehouse.jpg',
-    1600,
-    1000,
-    'A warehouse aisle between tall shelves of boxed goods.',
-    'Warehouse or stockroom shelves with plain boxed goods. No store branding readable.'
-  ),
-  transit: photo(
-    'door-2-transit.jpg',
-    1600,
-    1000,
-    'Cardboard parcels stacked in the back of a delivery van.',
-    'Parcels on a conveyor or being loaded for shipping. No carrier or store branding readable, no Pick branding.'
-  ),
-  door: photo(
-    'door-3-front-door.jpg',
-    1600,
-    1000,
-    'A person opening their front door to parcels on the step.',
-    'A parcel at a front door, or a person picking one up from the step. Keep the lower left calm: the cost panel sits there.'
-  ),
-};
-
 /** "Try anything": one tile per search, in display order. `term` is the search it runs. */
 export const TRY_PHOTOS: Array<{ term: string; photo: HomePhoto }> = [
   { term: 'AirPods', photo: photo('try-airpods.jpg', 600, 600, 'Wireless earbuds in their charging case.', 'Wireless earbuds in an open charging case, plain background.') },
@@ -104,7 +79,6 @@ export const QUICK_PICK_PHOTOS = {
 /** Every photograph, for the shot list and the test that the files exist. */
 export const ALL_HOME_PHOTOS: HomePhoto[] = [
   HERO_PHOTO,
-  ...Object.values(DOORSTEP_PHOTOS),
   ...TRY_PHOTOS.map((t) => t.photo),
   ...Object.values(QUICK_PICK_PHOTOS),
 ];
