@@ -621,9 +621,9 @@ export default function Home() {
         ) : (
           <>
             {/* The first screen, edge to edge (owner, 2026-12-30: "make it
-                fill the whole screen"): the delivery video as the backdrop
-                of the headline and the search (HomePhotos.tsx; owner,
-                2026-12-30). The headline is white here, with the same light
+                fill the whole screen"): the video as the backdrop of the
+                headline and the search, with its price cards
+                (HomePhotos.tsx; owner, 2026-12-30 and 2026-12-31). The headline is white here, with the same light
                 passing through it. */}
             <section>
               <HeroBackdrop>

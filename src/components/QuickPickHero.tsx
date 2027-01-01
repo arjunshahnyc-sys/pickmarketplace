@@ -254,6 +254,10 @@ const DISMISSED_KEY = 'pick-quick-pick-notice-closed';
  * The release date as a notification: a small card that slides into the
  * corner a moment after the page loads. It says the date, links down to the
  * ad, and can be closed; closed, it stays away for the rest of the visit.
+ *
+ * Not on phones (below md, since 2026-12-31): there the hero's search sits
+ * at the bottom of the first screen and the notice covered it, and a phone
+ * cannot add a Chrome extension anyway. The ad lower down still shows.
  */
 export function QuickPickNotice({ adId }: { adId: string }) {
   const release = useRelease();
@@ -288,7 +292,7 @@ export function QuickPickNotice({ adId }: { adId: string }) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 16 }}
           transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 28 }}
-          className="fixed bottom-4 left-4 right-4 z-40 flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-[0_12px_32px_rgba(0,0,0,0.16)] sm:left-auto sm:w-[22rem]"
+          className="fixed bottom-4 right-4 z-40 hidden w-[22rem] items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-[0_12px_32px_rgba(0,0,0,0.16)] md:flex"
         >
           <PickLogo size={36} className="mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">

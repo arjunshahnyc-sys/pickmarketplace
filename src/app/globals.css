@@ -515,6 +515,27 @@ input[type="text"]:hover:not(:focus):not(:disabled) {
     linear-gradient(to top, rgba(5, 14, 12, 0.55) 0%, rgba(5, 14, 12, 0) 45%);
 }
 
+/* The price card over the hero video (HeroPairCard in HomePhotos.tsx): a
+   short rise each time the shot, and so the card, changes. */
+@keyframes heroPairIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hero-pair-in {
+  animation: heroPairIn 0.2s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-pair-in {
+    animation: none;
+  }
+}
+
 /* The first fold's example card while the day's deals are being fetched
    (HolidayDealsHero): in place, not seen. */
 html[data-sale="holiday-deals"] .holiday-deals-waits {

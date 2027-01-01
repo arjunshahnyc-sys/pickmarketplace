@@ -35,18 +35,25 @@ const photo = (file: string, width: number, height: number, alt: string, subject
 
 /** The first frame of the hero video (HomePhotos.tsx), shown until it plays and when motion is off. */
 export const HERO_PHOTO = photo(
-  'hero-delivery-poster.jpg',
+  'hero-pairs-poster.jpg',
   1600,
   900,
-  'A person setting a cardboard parcel down on a doorstep.',
-  'The first frame of the hero video: a plain parcel being set down on a doorstep. No logos or labels readable.'
+  'Two hands holding a pair of black over-ear headphones.',
+  'The first frame of the hero video: hands holding over-ear headphones. No brand visible.'
 );
 
-/** The hero video: a short, silent delivery clip. Stand-in stock footage from Pexels (homePhotoSources.md). */
+/**
+ * The hero video, "Pairs": six one-to-two second shots, two of each kind of
+ * thing (headphones, hair styler, hoodie), cut to the timing in
+ * lib/heroPairs.ts by marketing/quick-pick-ad (src/HeroPairs.tsx, rendered
+ * with the `bare` prop). Stand-in stock footage from Pexels
+ * (homePhotoSources.md). No parcels, couriers or vans: the clip this
+ * replaced made Pick "look like a shipping company" (owner, 2026-12-31).
+ */
 export const HERO_VIDEO = {
-  src: '/videos/hero-delivery.mp4',
+  src: '/videos/hero-pairs.mp4',
   /** The full-HD copy, fetched only by wide screens, where the video fills the window. */
-  srcWide: '/videos/hero-delivery-1080.mp4',
+  srcWide: '/videos/hero-pairs-1080.mp4',
   width: 1280,
   height: 720,
 };
